@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+*.class
+*.npz
+!examples/sum/sum.npz
