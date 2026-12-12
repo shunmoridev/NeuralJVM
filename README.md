@@ -14,11 +14,10 @@ The weights are constructed directly, without training. Once they are built, inf
 
 ## Try it
 
-From the repository root, using Python 3.10+ in a virtual environment:
+[Install Pixi](https://pixi.prefix.dev/latest/installation/) once, then run this from the repository root:
 
 ```sh
-python -m pip install -r requirements.txt
-python -m examples.sum 3 10 100
+pixi run demo 3 10 100
 ```
 
 ```text
@@ -27,20 +26,48 @@ sum(10) = 55  (86 steps)
 sum(100) = 5050  (806 steps)
 ```
 
-On Windows, `run.cmd` also runs the example. It prefers `.venv\Scripts\python.exe` and falls back to `python` on your PATH.
+Pixi prepares the environment on first use. [pixi.toml](pixi.toml) declares the dependencies and [pixi.lock](pixi.lock) records the resolved versions for each platform.
+
+| Task | Environment | What it does |
+| --- | --- | --- |
+| `pixi run demo` | Python 3.12 + NumPy | Run the shipped weights without Java |
+| `pixi run build` | Python 3.12 + NumPy + OpenJDK 21 LTS | Compile the example and check 40 inputs against Java |
+| `pixi run test` | Same as build | Run the full test suite, including the JDK comparisons |
+
+The build environment provides `javac` to compile Java, `javap` to read bytecode and `java` to compute reference answers. Pixi sets up these tools for the project without requiring a system JDK or a manual `JAVA_HOME` setting. [Already have Python?](#using-an-existing-python-environment)
 
 ## Change the Java code
 
-In [Sum.java](examples/sum/Sum.java), change `n--;` to `n -= 2;`. With a JDK on PATH or `JAVA_HOME` set, run:
+In [Sum.java](examples/sum/Sum.java), change `n--;` to `n -= 2;`, then run:
+
+```sh
+pixi run build
+pixi run demo --weights build/sum.npz 10
+```
+
+For input 10, the new loop adds 10 + 8 + 6 + 4 + 2 and returns **30 in 46 steps**. On OpenJDK 19 and 21 this edit changes one scalar in the `up` matrix. The [runtime](neuraljvm/runtime.py) stays the same.
+
+The build runs the Java reference program for 40 inputs and writes `build/sum.npz` only after all results match. The default command always runs the [shipped weights](examples/sum/sum.npz). Restore the original Java source before running the regression tests.
+
+## Using an existing Python environment
+
+With Python 3.10+ in a virtual environment, you can skip Pixi:
+
+```sh
+python -m pip install -r requirements.txt
+python -m examples.sum 3 10 100
+```
+
+To rebuild locally, set `JAVA_HOME` to a full JDK or put its `bin` directory on PATH. A JRE alone lacks the build tools. OpenJDK 21 LTS is the reference version.
 
 ```sh
 python -m examples.sum.build
 python -m examples.sum --weights build/sum.npz 10
 ```
 
-For input 10, the new loop adds 10 + 8 + 6 + 4 + 2 and returns **30 in 46 steps**. On OpenJDK 19 this edit changes one scalar in the `up` matrix. The [runtime](neuraljvm/runtime.py) stays the same.
+On Windows, `run.cmd` and `run.cmd build` use `.venv\Scripts\python.exe` or fall back to `python` on PATH. These commands use your local environment independently of Pixi.
 
-The build runs the Java reference program for 40 inputs and writes `build/sum.npz` only after all results match. The default command always runs the [shipped weights](examples/sum/sum.npz). Restore the original Java source before running the regression tests.
+Run `python -m unittest discover -s tests -v` for local tests. Rebuild tests are skipped if no JDK is found.
 
 ## Scope
 
@@ -56,8 +83,6 @@ This prototype specializes a single method at build time. It supports the nine o
 | [experiments/001-sum/](experiments/001-sum/) | Reproducible experiment and measurements |
 | [docs/architecture.md](docs/architecture.md) | Design and extension guide in Japanese |
 | `build/` | Local generated files, ignored by Git |
-
-Run `python -m unittest discover -s tests -v`. Rebuild tests are skipped if no JDK is found.
 
 ## References and license
 

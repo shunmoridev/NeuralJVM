@@ -1,0 +1,22 @@
+[workspace]
+name = "neuraljvm"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64", "linux-aarch64", "osx-64", "osx-arm64"]
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=1.24"
+
+[tasks]
+demo = "python -m examples.sum"
+
+[feature.jdk.dependencies]
+openjdk = "21.*"
+
+[feature.jdk.tasks]
+build = "python -m examples.sum.build"
+test = "python -m unittest discover -s tests -v"
+
+[environments]
+default = { features = [], solve-group = "shared" }
+jdk = { features = ["jdk"], solve-group = "shared" }
