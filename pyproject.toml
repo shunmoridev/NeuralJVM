@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neuraljvm"
+version = "0.1.0.dev0"
+description = "Run a subset of Java bytecode on a recurrent Transformer"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+neuraljvm = "neuraljvm.__main__:main"
+
+[tool.setuptools]
+packages = ["neuraljvm"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
