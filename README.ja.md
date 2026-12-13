@@ -1,8 +1,8 @@
 # NeuralJVM
 
-[English](README.md)
+[English](README.md) · [はじめてのNeuralJVM（全6章）](docs/tutorials/) · [ロードマップと実験結果](https://github.com/shunmoridev/NeuralJVM/issues/1)
 
-JavaのメソッドをTransformerの重みに変換し、1回の推論でバイトコードを1命令ずつ実行する実験です。最初の題材は、整数 `n` から 1 までを足すループです。
+JavaのバイトコードをTransformerで1命令ずつ実行する実験です。メソッドごとに専用の重みを作る方式と、重みを固定して入力する命令列を切り替える方式を試せます。
 
 ## まず動かす
 
@@ -34,7 +34,21 @@ sum(100) = 5050  (806 steps)
 
 Javaソースのコンパイルは `javac`、バイトコードの読み出しは `javap`、正解の計算は `java` が担当します。Pixiがプロジェクト内に3つとも用意するので、PC全体へのJDKのインストールや `JAVA_HOME` の手動設定は不要です。[手元のPython環境を使う方法](#手元のpython環境を使う)もあります。
 
-## 一行変えてみる
+## 同じ重みで違うプログラムを動かす
+
+```sh
+pixi run compile
+pixi run fixed Methods.twice 10 --trace
+pixi run fixed Numbers.fib 10
+pixi run fixed Calls.sumRecursive 10
+pixi run fixed ArrayOps.sort "[3,-2,3,1]"
+```
+
+`compile` は [サンプル](examples/fixed/) のクラスファイルと、プログラムに依存しない共通の重み `build/decoder.npz` を用意します。`fixed` はその重みと指定した `.class` を直接読み、Javaを起動せずに実行します。上の答えは順に20、55、55、`[-2, 1, 3, 3]` です。
+
+3メソッド分の専用の重みを作るには `pixi run methods`、共通の重みを一度読み込んで使い回し、両方式を比較するには `pixi run compare` を実行します。[実験003の測定結果](https://github.com/shunmoridev/NeuralJVM/issues/3)も参照してください。
+
+## 合計専用の重みを一行の変更で作り直す
 
 [Sum.java](examples/sum/Sum.java) の `n--;` を `n -= 2;` に変えて、次の順に実行します。
 
@@ -76,13 +90,19 @@ Windowsの [run.cmd](run.cmd) と `run.cmd build` は、ルートの `.venv` を
 | --- | --- |
 | Javaのサンプルを動かす・増やす | [examples/sum/](examples/sum/) |
 | Javaの命令を読み取る仕組みを調べる | [bytecode.py](neuraljvm/bytecode.py) |
+| クラスファイルから直接読み取る | [classfile.py](neuraljvm/classfile.py) |
+| 固定した重みで命令を実行する | [fixed.py](neuraljvm/fixed.py) |
 | 命令を重みに変換する方法を調べる | [compiler.py](neuraljvm/compiler.py) |
 | 1ステップの計算を追う | [runtime.py](neuraljvm/runtime.py) |
 | 重みの入出力を確認する | [weights.py](neuraljvm/weights.py) |
 | 機能の追加方法を決める | [設計とフォルダーの使い分け](docs/architecture.md) |
 | 変更前後の測定結果を見る | [実験001](experiments/001-sum/) |
 
-現在の対象は1メソッド、9種類の命令、ローカル変数2個、スタック2段です。サンプルの入力範囲は −512〜500 です。一般のクラスの読み込み、オブジェクト、例外、32ビット整数の桁あふれ、バイトコードの検証には未対応です。
+## 対応範囲
+
+専用方式は9種類の命令、ローカル変数2個、スタック2段に対応します。サンプルの入力は −512〜500 で、桁あふれが起きない計算を対象にします。
+
+固定方式は32ビットの整数加減算、条件分岐、同一クラスの整数1引数・整数戻り値の静的呼び出し、整数配列の一部に対応します。上限は連結後256命令、ローカル変数4個、スタック5段、呼び出し深さ32、配列ごとに16要素、標準で8,192ステップです。Java 8〜21のクラスファイルの一部を読みます。一般的なバイトコード検証、オブジェクト生成、例外処理、標準ライブラリには未対応です。自分で用意した信頼できる例を使ってください。
 
 ## 参考資料とライセンス
 

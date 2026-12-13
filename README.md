@@ -1,13 +1,12 @@
 # NeuralJVM
 
-**Running Java bytecode inside a Transformer.** · [日本語](README.ja.md)
+**Running Java bytecode inside a Transformer.** · [日本語](README.ja.md) · [Tutorials (Japanese)](docs/tutorials/) · [Roadmap and results](https://github.com/shunmoridev/NeuralJVM/issues/1)
 
-NeuralJVM converts the bytecode of one Java method into the weights of a small recurrent Transformer. Each pass executes one instruction. The included example sums the integers from `n` down to `1` using a loop.
+NeuralJVM runs a subset of Java bytecode with a recurrent Transformer. It can specialize the weights for a single method or keep the weights fixed and read instructions from a class file. Each pass executes one instruction.
 
 ```text
-Sum.java → javac → Sum.class → javap → NeuralJVM compiler → sum.npz
-                                                             ↓
-                                      integer input → Transformer → result
+Specialized    method → weights for that method + arguments → result
+Fixed          class file → instruction tokens + arguments + shared weights → result
 ```
 
 The weights are constructed directly, without training. Once they are built, inference needs only Python and NumPy on a CPU. The JDK is used to build the weights and check the answers.
@@ -35,6 +34,20 @@ Pixi prepares the environment on first use. [pixi.toml](pixi.toml) declares the 
 | `pixi run test` | Same as build | Run the full test suite, including the JDK comparisons |
 
 The build environment provides `javac` to compile Java, `javap` to read bytecode and `java` to compute reference answers. Pixi sets up these tools for the project without requiring a system JDK or a manual `JAVA_HOME` setting. [Already have Python?](#using-an-existing-python-environment)
+
+## One decoder, different programs
+
+```sh
+pixi run compile
+pixi run fixed Methods.twice 10 --trace
+pixi run fixed Numbers.fib 10
+pixi run fixed Calls.sumRecursive 10
+pixi run fixed ArrayOps.sort "[3,-2,3,1]"
+```
+
+`compile` uses JDK 21 to build the [examples](examples/fixed/) under `build/classes/` and independently creates `build/decoder.npz`. Each `fixed` command reads that same file and a selected method without invoking Java. The results above are 20, 55, 55 and `[-2, 1, 3, 3]`. Use `--classes` to point at a different directory of compatible class files.
+
+`pixi run methods` generates separate weights for three methods. `pixi run compare` loads the shared weights once, alternates those programs across 3,039 inputs checked against Java, and measures both approaches. See [experiment 003](https://github.com/shunmoridev/NeuralJVM/issues/3) for results.
 
 ## Change the Java code
 
@@ -71,7 +84,9 @@ Run `python -m unittest discover -s tests -v` for local tests. Rebuild tests are
 
 ## Scope
 
-This prototype specializes a single method at build time. It supports the nine opcodes used by the example, two integer locals and a two-slot operand stack. The example accepts −512 through 500. It does not implement class loading, objects, exceptions, Java integer overflow or general bytecode verification.
+The specialized demo accepts −512 through 500 and uses nine opcodes, two integer locals and two stack slots. It assumes no signed overflow.
+
+The fixed decoder supports selected static methods with signed 32-bit addition, subtraction, increments, branches, same-class calls with one integer argument and result, and small integer arrays. Limits are 256 linked instructions, four locals, five operand slots, 32 nested calls, 16 elements per array and 8,192 steps by default. The class reader targets a subset of Java 8–21 class files. Use trusted examples. This research prototype lacks general verification, object allocation, exception handling and standard library support.
 
 ## Repository
 
@@ -80,7 +95,8 @@ This prototype specializes a single method at build time. It supports the nine o
 | [neuraljvm/](neuraljvm/) | Bytecode parser, compiler, weight format and inference |
 | [examples/sum/](examples/sum/) | Runnable demo, Java reference and small reference weights |
 | [tests/](tests/) | Compiler, runtime and JDK comparison tests |
-| [experiments/001-sum/](experiments/001-sum/) | Reproducible experiment and measurements |
+| [experiments/](experiments/) | Reproducible experiment notes |
+| [docs/tutorials/](docs/tutorials/) | Hands-on lessons in Japanese |
 | [docs/architecture.md](docs/architecture.md) | Design and extension guide in Japanese |
 | `build/` | Local generated files, ignored by Git |
 
