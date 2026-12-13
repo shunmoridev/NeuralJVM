@@ -9,6 +9,12 @@ from .bytecode import Instruction
 from .fixed import LOCALS, MAX_CODE, OPS, STACK, Program, keys
 
 
+MAIN_DESCRIPTOR = "([Ljava/lang/String;)V"
+ARGUMENTS = "[Ljava/lang/String;"
+STRING = "Ljava/lang/String;"
+STDOUT = "Ljava/io/PrintStream;"
+
+
 @dataclass(frozen=True)
 class Method:
     code: list[Instruction]
@@ -16,8 +22,11 @@ class Method:
     calls: dict[int, str] = field(default_factory=dict)
     max_stack: int = STACK
     max_locals: int = LOCALS
+    literals: dict[int, str] = field(default_factory=dict)
 
     def signature(self):
+        if self.descriptor == MAIN_DESCRIPTOR and self.max_locals >= 1:
+            return (ARGUMENTS,), "V"
         match = re.fullmatch(r"\(((?:\[?I)*)\)(\[?I)", self.descriptor)
         if not match:
             raise ValueError(f"Unsupported descriptor: {self.descriptor}")
@@ -29,6 +38,15 @@ class Method:
 
 def _normalize(row, method, positions, starts):
     offset, op, args = row
+    if method.descriptor == MAIN_DESCRIPTOR:
+        if op == "getstatic":
+            return "const", -1
+        if op in ("ldc", "ldc_w") and args[0] in method.literals:
+            return "const", args[0]
+        if op == "invokevirtual":
+            return "println", 0
+        if op == "return":
+            return "return", 0
     if op in ("goto", "invokestatic") or op.startswith("if"):
         if op not in OPS or len(args) != 1:
             raise ValueError(f"Unsupported control flow at {offset}: {op}")
@@ -79,7 +97,13 @@ def _check(method, tokens, start):
         consume, produce = (), ()
         if op.startswith(("load_", "store_", "inc_")):
             slot = int(op[-1])
-            kind = "[I" if source.op.startswith("a") else "I"
+            kind = "I"
+            if source.op.startswith("a"):
+                kind = locals_[slot]
+                if op.startswith("store_"):
+                    kind = stack[-1] if stack else None
+                if kind not in ("[I", ARGUMENTS, STRING, STDOUT):
+                    raise ValueError(f"Invalid reference at {source.offset}")
             if op.startswith("store_"):
                 consume = (kind,)
                 locals_ = locals_[:slot] + (kind,) + locals_[slot + 1:]
@@ -89,7 +113,18 @@ def _check(method, tokens, start):
                 if op.startswith("load_"):
                     produce = (kind,)
         elif op == "const":
-            produce = ("I",)
+            if source.op == "getstatic":
+                produce = (STDOUT,)
+            elif source.op in ("ldc", "ldc_w"):
+                produce = (STRING,)
+            else:
+                produce = ("I",)
+        elif op == "println":
+            consume = (STDOUT, STRING)
+        elif op == "return":
+            if stack or result != "V":
+                raise ValueError(f"Invalid void return at {source.offset}")
+            continue
         elif op in ("iadd", "isub"):
             consume, produce = ("I", "I"), ("I",)
         elif op == "invokestatic":
@@ -101,7 +136,8 @@ def _check(method, tokens, start):
         elif op == "iastore":
             consume = ("[I", "I", "I")
         elif op == "arraylength":
-            consume, produce = ("[I",), ("I",)
+            consume = (ARGUMENTS,) if stack and stack[-1] == ARGUMENTS else ("[I",)
+            produce = ("I",)
         elif op in ("ireturn", "areturn"):
             if stack != (result,) or op != ("ireturn" if result == "I" else "areturn"):
                 raise ValueError(f"Invalid return at {source.offset}")
@@ -151,4 +187,5 @@ def link(methods: dict[str, Method], entry: str) -> Program:
         for i, (op, arg) in enumerate(tokens, start):
             values[i, OPS.index(op)] = 1
             values[i, -1] = arg
-    return Program(keys(np.arange(total)), values, *methods[entry].signature())
+    return Program(keys(np.arange(total)), values, *methods[entry].signature(),
+                   methods[entry].literals)

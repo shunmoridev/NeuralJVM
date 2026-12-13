@@ -20,9 +20,10 @@ OPS = (
     "iaload", "iastore", "arraylength", "areturn",
     *(f"{kind}_{i}" for kind in ("load", "store", "inc") for i in range(LOCALS)),
     *(f"if{prefix}{cond}" for prefix in ("", "_icmp") for cond in ("eq", "ne", "lt", "le", "gt", "ge")),
+    "println", "return",
 )
 INPUT = WIDTH + len(OPS) + 1
-TAKE, WRAP, HALT, READ, WRITE, ARRAY, INDEX, AUX = range(8)
+TAKE, WRAP, HALT, READ, WRITE, ARRAY, INDEX, PRINT, AUX = range(9)
 
 
 class Block(NamedTuple):
@@ -96,7 +97,9 @@ def _control():
         layer.positive(WRAP, raw - (2**31 - 1) * one, -active)
         layer.positive(WRAP, -(2**31) * one - raw, active)
 
-    emit(HALT, one - depth, op["ireturn"] + op["areturn"])
+    emit(HALT, one - depth, op["ireturn"] + op["areturn"] + op["return"])
+    # Constant-pool indices start at 1, leaving 0 for steps without output.
+    emit(PRINT, op["println"], a)
     emit(WRITE, op["invokestatic"], depth + one)
     emit(READ, op["ireturn"], depth)
     emit(ARRAY, op["arraylength"], a)
@@ -114,13 +117,13 @@ def _update():
     one, pc, depth = x[ONE], x[PC], x[DEPTH]
     stack = x[TOP:LOCAL]
     a, b = stack[:2]
-    take, wrap, halt, _, _, _, index = x[INPUT:INPUT + AUX]
+    take, wrap, halt, _, _, _, index, _ = x[INPUT:INPUT + AUX]
     saved = x[INPUT + AUX:-1]
     length = x[-1]
     layer = _Layer(WIDTH)
     emit = layer.emit
     call = op["invokestatic"]
-    returning = op["ireturn"] + op["areturn"]
+    returning = op["ireturn"] + op["areturn"] + op["return"]
     resume = returning - halt
     emit(ONE, one, one)
     emit(STOP, one, halt)
@@ -132,7 +135,7 @@ def _update():
     push = op["const"] + sum(op[f"load_{i}"] for i in range(LOCALS))
     pop = sum(op[f"store_{i}"] for i in range(LOCALS))
     pop += sum(flag for name, flag in op.items() if name.startswith("if") and "_icmp" not in name)
-    pair = sum(flag for name, flag in op.items() if name.startswith("if_icmp"))
+    pair = op["println"] + sum(flag for name, flag in op.items() if name.startswith("if_icmp"))
     binary = op["iadd"] + op["isub"] + op["iaload"]
     store = op["iastore"]
     same = one - push - pop - pair - binary - store - call - resume
@@ -186,6 +189,7 @@ class Program(NamedTuple):
     tokens: np.ndarray
     parameters: tuple[str, ...]
     result: str
+    literals: dict[int, str] | None = None
 
 
 def _read(memory, values, address):
@@ -193,7 +197,7 @@ def _read(memory, values, address):
     return values[len(scores) - 1 - np.argmax(scores[::-1])]
 
 
-def execute(model: Decoder, program: Program, *args, budget=DEFAULT_BUDGET, trace=None):
+def execute(model: Decoder, program: Program, *args, budget=DEFAULT_BUDGET, trace=None, output=None):
     """Run one invocation. Array inputs are copied and returned by value."""
     if len(args) != len(program.parameters):
         raise ValueError("Wrong number of arguments")
@@ -219,15 +223,27 @@ def execute(model: Decoder, program: Program, *args, budget=DEFAULT_BUDGET, trac
     memory[:size] = keys([k for k, _ in initial])
     values[:size] = 0
     values[:size, TOP] = [v for _, v in initial]
-    features = np.empty(INPUT + AUX + WIDTH + 1)
+    tokens = program.tokens
+    inputs = model.control.gate.shape[0]
+    aux = model.control.down.shape[1]
+    # Pre-console archives have two fewer opcode columns and no output channel.
+    if (inputs, aux) == (INPUT - 2, AUX - 1):
+        if program.result == "V":
+            raise ValueError("Rebuild the decoder with 'pixi run compile' for main support")
+        tokens = np.delete(tokens, [-3, -2], axis=1)
+    elif (inputs, aux) != (INPUT, AUX):
+        raise ValueError("Unsupported decoder layout")
+    if program.result == "V" and output is None:
+        raise ValueError("Run main with the neuraljvm command")
+    features = np.empty(inputs + aux + WIDTH + 1)
     for step in range(1, budget + 1):
         row = np.argmax(program.keys @ state[[PC, ONE]])
         features[:WIDTH] = state
-        features[WIDTH:INPUT] = program.tokens[row]
-        control = model.control(features[:INPUT])
-        features[INPUT:INPUT + AUX] = control
+        features[WIDTH:inputs] = tokens[row]
+        control = model.control(features[:inputs])
+        features[inputs:inputs + aux] = control
         history = memory[:size], values[:size]
-        features[INPUT + AUX:-1] = _read(*history, control[READ])
+        features[inputs + aux:-1] = _read(*history, control[READ])
         features[-1] = _read(*history, control[ARRAY])[TOP]
         nxt = model.update(features)
         if trace is not None:
@@ -236,7 +252,11 @@ def execute(model: Decoder, program: Program, *args, budget=DEFAULT_BUDGET, trac
             raise IndexError(f"Array index {int(control[INDEX])} outside length {int(features[-1])}")
         if nxt[DEPTH] > MAX_DEPTH:
             raise RuntimeError(f"Call depth exceeds {MAX_DEPTH}")
+        if output is not None and aux > PRINT and control[PRINT]:
+            output(program.literals[int(control[PRINT])])
         if nxt[STOP]:
+            if program.result == "V":
+                return None, step
             result = int(nxt[TOP])
             if program.result == "[I":
                 length = int(_read(*history, result)[TOP])

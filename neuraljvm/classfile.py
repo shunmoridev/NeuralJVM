@@ -4,7 +4,15 @@ from pathlib import Path
 
 from .bytecode import Instruction
 from .fixed import MAX_CODE
-from .program import Method, link
+from .program import MAIN_DESCRIPTOR, Method, link
+
+
+def _modified_utf8(raw):
+    # JVMS 4.4.7 encodes NUL as C0 80 and supplementary characters as surrogate pairs.
+    if b"\x00" in raw or any(b >= 0xf0 for b in raw):
+        raise ValueError("Invalid modified UTF-8 constant")
+    units = raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", "surrogatepass")
+    return units.encode("utf-16-be", "surrogatepass").decode("utf-16-be")
 
 
 class _Reader:
@@ -54,6 +62,7 @@ def _pool(reader):
 
 
 _PLAIN = {
+    0xb1: "return",
     0x02: "iconst_m1", 0x2e: "iaload", 0x4f: "iastore", 0x60: "iadd", 0x64: "isub",
     0xac: "ireturn", 0xb0: "areturn", 0xbe: "arraylength",
     **{0x03 + i: f"iconst_{i}" for i in range(6)},
@@ -85,8 +94,10 @@ def decode(data):
             args = (reader.number(opcode - 0x0f, signed=True),)
         elif opcode == 0x84:
             op, args = "iinc", (reader.number(1), reader.number(1, signed=True))
-        elif opcode == 0xb8:
-            op, args = "invokestatic", (reader.number(),)
+        elif opcode in (0x12, 0x13, 0xb2, 0xb6, 0xb8):
+            op = {0x12: "ldc", 0x13: "ldc_w", 0xb2: "getstatic",
+                  0xb6: "invokevirtual", 0xb8: "invokestatic"}[opcode]
+            args = (reader.number(1 if opcode == 0x12 else 2),)
         else:
             raise ValueError(f"Unsupported opcode 0x{opcode:02x} at byte {offset}")
         code.append(Instruction(offset, op, args))
@@ -106,12 +117,14 @@ class ClassFile:
         self.pool = _pool(reader)
         reader.number()
         self.owner = self._get(reader.number(), 7)
+        self.name = self._text(self.owner)
         reader.number()
         reader.take(2 * reader.number())
         for _ in range(reader.number()):
             reader.take(6)
             self._attributes(reader)
         self.methods = {}
+        self.public_main = False
         for _ in range(reader.number()):
             access = reader.number()
             name = self._text(reader.number())
@@ -123,6 +136,8 @@ class ClassFile:
                 if name in self.methods:
                     raise ValueError("Overloaded static methods are unsupported")
                 self.methods[name] = (desc, attrs["Code"])
+                if name == "main" and desc == MAIN_DESCRIPTOR:
+                    self.public_main = bool(access & 0x0001)
         self._attributes(reader)
         reader.finish()
 
@@ -132,7 +147,7 @@ class ClassFile:
         return self.pool[index][1]
 
     def _text(self, index):
-        return self._get(index, 1).decode("ascii")
+        return _modified_utf8(self._get(index, 1))
 
     def _attributes(self, reader):
         attrs = {}
@@ -144,13 +159,29 @@ class ClassFile:
         return attrs
 
     def _target(self, index):
-        owner, name_type = self._get(index, 10)
-        name_idx, desc_idx = self._get(name_type, 12)
-        name = self._text(name_idx)
-        if (self._get(owner, 7) != self.owner or self._text(desc_idx) != "(I)I"
+        owner, name, desc = self._member(index, 10)
+        if (owner != self.name or desc != "(I)I"
                 or name not in self.methods or self.methods[name][0] != "(I)I"):
             raise ValueError(f"Unsupported static call: {name}")
         return name
+
+    def _member(self, index, tag):
+        owner, name_type = self._get(index, tag)
+        name, desc = self._get(name_type, 12)
+        return self._text(self._get(owner, 7)), self._text(name), self._text(desc)
+
+    def _console(self, code):
+        literals = {}
+        for offset, op, args in code:
+            if op == "getstatic":
+                if self._member(args[0], 9) != ("java/lang/System", "out", "Ljava/io/PrintStream;"):
+                    raise ValueError(f"Only System.out is supported at byte {offset}")
+            elif op in ("ldc", "ldc_w"):
+                literals[args[0]] = self._text(self._get(args[0], 8))
+            elif op == "invokevirtual":
+                if self._member(args[0], 10) != ("java/io/PrintStream", "println", "(Ljava/lang/String;)V"):
+                    raise ValueError(f"Only PrintStream.println(String) is supported at byte {offset}")
+        return literals
 
     def method(self, name):
         if name not in self.methods:
@@ -167,7 +198,8 @@ class ClassFile:
         self._attributes(reader)
         reader.finish()
         calls = {row.args[0]: self._target(row.args[0]) for row in code if row.op == "invokestatic"}
-        return Method(code, desc, calls, stack, locals_)
+        literals = self._console(code) if desc == MAIN_DESCRIPTOR else {}
+        return Method(code, desc, calls, stack, locals_, literals)
 
     def reachable(self, entry):
         pending = [entry]
@@ -186,3 +218,12 @@ class ClassFile:
 
 def load_program(path: Path, name: str):
     return link(ClassFile(path.read_bytes()).reachable(name), name)
+
+
+def load_main(path: Path, class_name: str):
+    cls = ClassFile(path.read_bytes())
+    if cls.name != class_name.replace(".", "/"):
+        raise ValueError(f"Expected {class_name}, found {cls.name}")
+    if not cls.public_main:
+        raise ValueError(f"{class_name} needs public static void main(String[] args)")
+    return link(cls.reachable("main"), "main")
