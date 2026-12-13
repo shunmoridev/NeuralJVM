@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from examples.sum import SAMPLE, run_sum
-from examples.sum.build import OUTPUT, SOURCE, build, jdk_bin
+from examples.sum.build import OUTPUT, SOURCE, build
+from neuraljvm.jdk import jdk_bin
 from neuraljvm.weights import Weights
 
 

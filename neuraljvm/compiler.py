@@ -1,15 +1,16 @@
 import numpy as np
 
 from .bytecode import Instruction
+from .verify import verify_specialized
 from .weights import Weights
 
 
 def bake(code: list[Instruction]) -> Weights:
     """Specialize a method with two integer locals and a two-slot stack.
 
-    The sum example has an empty stack at every branch target and iinc.
-    This compiler assumes those constraints and does not verify JVM classes.
+    Only the specialized subset is accepted. No JVM class verification is performed.
     """
+    verify_specialized(code)
     basis = np.eye(8 + len(code))
     one, top, below, write0, write1, payload, read, stop = basis[:8]
     pc = {row.offset: slot for row, slot in zip(code, basis[8:])}
@@ -56,8 +57,6 @@ def bake(code: list[Instruction]) -> Weights:
             query[:, 0] += active
             emit(active, one, write0)
             emit(active, read + args[1] * one, payload)
-        else:
-            raise ValueError(f"Unsupported bytecode at {offset}: {op} {args}")
 
     gate, up, down = (np.stack(items) for items in zip(*units))
     return Weights(
