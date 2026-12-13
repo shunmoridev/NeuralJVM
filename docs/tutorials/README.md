@@ -23,6 +23,10 @@ pixi run demo 3
 
 第2章からは一度 `pixi run compile` を実行します。初回にPixiがプロジェクト用のOpenJDK 21を用意します。各ページのコマンドは同じルートから実行してください。配布用の見本は変更しません。
 
+### クラス名から実行する
+
+[HelloWorldを起動する](hello-world.md) では、同じクラスファイルを `java HelloWorld` と `neuraljvm HelloWorld` で動かし、出力が起きるまでの4命令を追います。
+
 ### つまずいたら
 
 - `pixi` が見つからない場合はインストール後にターミナルを開き直します。手元のPythonを使う場合は[セットアップ手順](../../README.ja.md#手元のpython環境を使う)もあります。

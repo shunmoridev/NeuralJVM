@@ -4,6 +4,22 @@
 
 JavaのバイトコードをTransformerで1命令ずつ実行する実験です。メソッドごとに専用の重みを作る方式と、重みを固定して入力する命令列を切り替える方式を試せます。
 
+## クラス名でHelloWorldを起動する
+
+リポジトリのルートで [uv](https://docs.astral.sh/uv/) を使ってコマンドを準備し、[サンプル](examples/hello-world/HelloWorld.java)をPixiのOpenJDK 21でコンパイルします。
+
+```sh
+uv tool install --python 3.12 .
+pixi run -e jdk javac -d . examples/hello-world/HelloWorld.java
+neuraljvm HelloWorld
+```
+
+出力は `Hello, World!` の1行です。インストールを省く場合は、コンパイル後に `pixi run neuraljvm HelloWorld` でも試せます。起動時に外部のJavaは呼びません。
+
+対象は引数なしの標準形の `main` と、文字列リテラルの `System.out.println(String)` です。アプリ引数やJARは未対応です。
+
+[4命令を追う教材](docs/tutorials/hello-world.md) · [コマンド代替エピック](https://github.com/shunmoridev/NeuralJVM/issues/11)
+
 ## まず動かす
 
 実行に必要なのはPython 3.10以上とNumPyです。CPUで動き、Javaのインストールやモデルの学習は不要です。

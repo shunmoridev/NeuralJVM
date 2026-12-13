@@ -11,6 +11,7 @@ numpy = ">=1.24"
 demo = "python -m examples.sum"
 method = "python -m examples.methods"
 fixed = "python -m examples.fixed"
+neuraljvm = "python -m neuraljvm"
 
 [feature.jdk.dependencies]
 openjdk = "21.*"

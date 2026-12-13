@@ -11,6 +11,20 @@ Fixed          class file → instruction tokens + arguments + shared weights �
 
 The weights are constructed directly, without training. Once they are built, inference needs only Python and NumPy on a CPU. The JDK is used to build the weights and check the answers.
 
+## Launch HelloWorld by class name
+
+From the repository root, install the command with [uv](https://docs.astral.sh/uv/) and compile the [example](examples/hello-world/HelloWorld.java) with Pixi's JDK 21:
+
+```sh
+uv tool install --python 3.12 .
+pixi run -e jdk javac -d . examples/hello-world/HelloWorld.java
+neuraljvm HelloWorld
+```
+
+This prints `Hello, World!`. Without installing the command, run `pixi run neuraljvm HelloWorld` after compilation. The launcher accepts a single class directory via `-cp` and calls a class's own `public static void main(String[])` with an empty argument array. The decoder signals when to print each string, and the host writes the line. This covers `System.out.println(String)` for string literals. Application arguments, JARs and general Java library calls are outside this example.
+
+[How the four instructions work (Japanese)](docs/tutorials/hello-world.md) · [Command compatibility epic](https://github.com/shunmoridev/NeuralJVM/issues/11)
+
 ## Try it
 
 [Install Pixi](https://pixi.prefix.dev/latest/installation/) once, then run this from the repository root:
