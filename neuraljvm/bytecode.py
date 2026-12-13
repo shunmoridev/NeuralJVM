@@ -24,6 +24,8 @@ def parse_method(listing: str, signature: str) -> list[Instruction]:
         if not match:
             raise ValueError(f"Unexpected javap line: {line.strip()}")
         offset, op, operands = match.groups()
+        if op == "invokestatic":
+            operands = operands.partition("//")[0].strip().removeprefix("#")
         try:
             args = tuple(int(x) for x in operands.split(",")) if operands else ()
         except ValueError:
