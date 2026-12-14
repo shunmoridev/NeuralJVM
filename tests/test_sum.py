@@ -1,8 +1,7 @@
 import unittest
 
 from examples.sum import SAMPLE, run_sum
-from neuraljvm.runtime import run
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights, run
 
 
 class SumTests(unittest.TestCase):

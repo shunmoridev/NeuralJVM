@@ -7,7 +7,7 @@ import numpy as np
 from examples.sum import SAMPLE, run_sum
 from examples.sum.build import OUTPUT, SOURCE, build
 from neuraljvm.jdk import jdk_bin
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights
 
 
 class RebuildTests(unittest.TestCase):

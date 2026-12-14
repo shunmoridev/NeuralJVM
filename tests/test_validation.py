@@ -1,7 +1,7 @@
 import unittest
 
 from neuraljvm.bytecode import Instruction
-from neuraljvm.compiler import bake
+from neuraljvm.specialized import bake
 
 
 class ValidationTests(unittest.TestCase):
