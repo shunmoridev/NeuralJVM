@@ -1,5 +1,5 @@
 def _modified_utf8(raw):
-    # JVMS SE 21 §4.4.7 encodes NUL as C0 80 and supplementary characters as surrogate pairs.
+    # JVMS SE 25 §4.4.7 encodes NUL as C0 80 and supplementary characters as surrogate pairs.
     if b"\x00" in raw or any(b >= 0xf0 for b in raw):
         raise ValueError("Invalid modified UTF-8 constant")
     units = raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", "surrogatepass")
@@ -45,7 +45,7 @@ def _pool(reader):
         else:
             raise ValueError(f"Unsupported constant pool tag {tag}")
         pool.append((tag, item))
-        # JVMS SE 21 §4.4.5 reserves the next index after a long or double.
+        # JVMS SE 25 §4.4.5 reserves the next index after a long or double.
         if tag in (5, 6):
             pool.append(None)
     if len(pool) != count:

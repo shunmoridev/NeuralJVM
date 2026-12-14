@@ -1,9 +1,16 @@
 from pathlib import Path
 
+from .. import JAVA_RELEASE
 from ..fixed.layout import MAX_CODE
-from ..program import MAIN_DESCRIPTOR, Method, link
+from ..program import MAIN_PARAMETERS, Method, link
 from .binary import _Reader, _modified_utf8, _pool
 from .decoder import decode
+
+
+# JVMS §4.1 assigns 52.0 to Java 8 and increments the major version each release.
+MAX_MAJOR = JAVA_RELEASE + 44
+ACC_PRIVATE = 0x0002
+ACC_STATIC = 0x0008
 
 
 class ClassFile:
@@ -12,7 +19,7 @@ class ClassFile:
         if reader.number(4) != 0xcafebabe:
             raise ValueError("Invalid class magic")
         minor, major = reader.number(), reader.number()
-        if minor != 0 or not 52 <= major <= 65:
+        if minor != 0 or not 52 <= major <= MAX_MAJOR:
             raise ValueError(f"Unsupported class version {major}.{minor}")
         self.pool = _pool(reader)
         reader.number()
@@ -24,7 +31,7 @@ class ClassFile:
             reader.take(6)
             self._attributes(reader)
         self.methods = {}
-        self.public_main = False
+        mains = {}
         for _ in range(reader.number()):
             access = reader.number()
             name = self._text(reader.number())
@@ -32,12 +39,29 @@ class ClassFile:
             attrs = self._attributes(reader)
             if name == "<clinit>":
                 raise ValueError("Static initialization is unsupported")
-            if access & 0x0008 and "Code" in attrs:
+            if name == "main" and desc in MAIN_PARAMETERS:
+                if desc in mains:
+                    raise ValueError("Duplicate main method")
+                mains[desc] = (access, attrs.get("Code"))
+                continue
+            if access & ACC_STATIC and "Code" in attrs:
                 if name in self.methods:
                     raise ValueError("Overloaded static methods are unsupported")
                 self.methods[name] = (desc, attrs["Code"])
-                if name == "main" and desc == MAIN_DESCRIPTOR:
-                    self.public_main = bool(access & 0x0001)
+        self.has_main = False
+        for desc in MAIN_PARAMETERS:
+            if desc not in mains:
+                continue
+            access, code = mains[desc]
+            if access & ACC_PRIVATE:
+                continue
+            if access & ACC_STATIC and code is not None:
+                if "main" in self.methods:
+                    raise ValueError("Overloaded static methods are unsupported")
+                self.methods["main"] = (desc, code)
+                self.has_main = True
+            # A selected instance main needs an object. Never fall back to another overload.
+            break
         self._attributes(reader)
         reader.finish()
 
@@ -87,7 +111,7 @@ class ClassFile:
         if name not in self.methods:
             raise ValueError(f"Unknown static method: {name}")
         desc, data = self.methods[name]
-        # JVMS SE 21 §4.7.3 defines the Code attribute layout, including the exception table.
+        # JVMS SE 25 §4.7.3 defines the Code attribute layout, including the exception table.
         reader = _Reader(data)
         stack, locals_ = reader.number(), reader.number()
         length = reader.number(4)
@@ -99,7 +123,7 @@ class ClassFile:
         self._attributes(reader)
         reader.finish()
         calls = {row.args[0]: self._target(row.args[0]) for row in code if row.op == "invokestatic"}
-        literals = self._console(code) if desc == MAIN_DESCRIPTOR else {}
+        literals = self._console(code) if name == "main" and desc in MAIN_PARAMETERS else {}
         return Method(code, desc, calls, stack, locals_, literals)
 
     def reachable(self, entry):
@@ -132,6 +156,6 @@ def load_main(path: Path, class_name: str):
     cls = ClassFile(path.read_bytes())
     if cls.name != class_name.replace(".", "/"):
         raise ValueError(f"Expected {class_name}, found {cls.name}")
-    if not cls.public_main:
-        raise ValueError(f"{class_name} needs public static void main(String[] args)")
+    if not cls.has_main:
+        raise ValueError(f"{class_name} needs a non-private static void main(String[]) or main()")
     return link(cls.reachable("main"), "main")

@@ -3,20 +3,28 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import JAVA_RELEASE
+
 
 def jdk_bin() -> Path:
     if home := os.environ.get("JAVA_HOME"):
         return Path(home) / "bin"
     if javac := shutil.which("javac"):
         return Path(javac).resolve().parent
-    local_bin = Path.home() / ".jdks" / "openjdk-19" / "bin"
-    if os.name == "nt" and (local_bin / "javac.exe").is_file():
-        return local_bin
-    raise FileNotFoundError("Use pixi run build, set JAVA_HOME or add a JDK to PATH")
+    if os.name == "nt":
+        project = Path(__file__).resolve().parents[1]
+        for home in (project / ".pixi/envs/jdk/Library/lib/jvm",
+                     Path.home() / ".jdks" / f"openjdk-{JAVA_RELEASE}"):
+            if (home / "bin/javac.exe").is_file():
+                return home / "bin"
+    raise FileNotFoundError(
+        f"Use pixi run build or select JDK {JAVA_RELEASE} via JAVA_HOME or PATH"
+    )
 
 
 def compile_java(directory: Path, *sources: Path) -> None:
-    subprocess.run([jdk_bin() / "javac", "-proc:none", "-g:none", "-d", directory,
+    subprocess.run([jdk_bin() / "javac", "--release", str(JAVA_RELEASE),
+                    "-proc:none", "-g:none", "-d", directory,
                     *sources], check=True, timeout=30)
 
 

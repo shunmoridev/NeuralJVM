@@ -4,6 +4,8 @@
 
 `examples/` の下に `.java` ファイルを置くと、`pixi run compile` がサブフォルダまで探してまとめてコンパイルします。Pythonの登録作業や `__init__.py` は不要です。リポジトリのルートから試してください。
 
+`compile` と `build` は `javac --release 25` でコンパイルします。出力はJava 25のクラスファイル（69.0）です。プレビュー機能は使えません。
+
 ## 整数を4倍にする
 
 `examples/custom/Quad.java` を作ります。今回は足し算を2回使います。
@@ -52,7 +54,7 @@ pixi run method build/methods/Quad.fourTimes.npz 7
 
 ## インストール済みのコマンドを使う
 
-JDK 21の `javac` が使える環境では、[インストールしたコマンド](../../README.ja.md)からもビルドできます。
+JDK 25の `javac` が使える環境では、[インストールしたコマンド](../../README.ja.md)からもビルドできます。
 
 ```sh
 neuraljvm build examples/hello-world/HelloWorld.java

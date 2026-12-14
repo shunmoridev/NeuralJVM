@@ -15,7 +15,7 @@ def _println(text):
     if stream.isatty() or not hasattr(stream, "buffer"):
         print(text, file=stream)
         return
-    # JDK 21 uses the native stdout encoding for pipes. Only println's terminator
+    # JDK 25 uses the native stdout encoding for pipes. Only println's terminator
     # gets the platform line separator, not newlines inside the Java string.
     encoding = locale.getencoding() if hasattr(locale, "getencoding") else locale.getpreferredencoding(False)
     stream.buffer.write((text + os.linesep).encode(encoding, errors="replace"))
@@ -39,7 +39,8 @@ def main(argv=None):
         parser.error(str(error))
     try:
         program = load_main(path, args.class_name)
-        execute(make_decoder(), program, [], output=_println)
+        arguments = ([],) if program.parameters else ()
+        execute(make_decoder(), program, *arguments, output=_println)
     except (OSError, ValueError, IndexError, RuntimeError) as error:
         print(f"neuraljvm: {error}", file=sys.stderr)
         return 1

@@ -8,7 +8,7 @@ LOCALS = 4
 MAX_CODE = 256
 MAX_DEPTH = 32
 MAX_ARRAY = 16
-# Reverse-sorting 16 entries in ArrayOps.sort takes 6,368 steps on JDK 21.
+# Reverse-sorting 16 entries in ArrayOps.sort takes 6,368 steps on JDK 25.
 DEFAULT_BUDGET = 8192
 ONE, PC, DEPTH, STOP, FAULT, TOP = range(6)
 LOCAL = TOP + STACK

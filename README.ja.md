@@ -6,17 +6,17 @@ JavaのバイトコードをTransformerで1命令ずつ実行する実験です�
 
 ## クラス名でHelloWorldを起動する
 
-リポジトリのルートで [uv](https://docs.astral.sh/uv/) を使ってコマンドを準備し、[サンプル](examples/hello-world/HelloWorld.java)をPixiのOpenJDK 21でコンパイルします。
+リポジトリのルートで [uv](https://docs.astral.sh/uv/) を使ってコマンドを準備し、[サンプル](examples/hello-world/HelloWorld.java)をPixiのOpenJDK 25でコンパイルします。
 
 ```sh
 uv tool install --python 3.12 .
-pixi run -e jdk javac -d . examples/hello-world/HelloWorld.java
+pixi run -e jdk javac --release 25 -d . examples/hello-world/HelloWorld.java
 neuraljvm HelloWorld
 ```
 
 出力は `Hello, World!` の1行です。インストールを省く場合は、コンパイル後に `pixi run neuraljvm HelloWorld` でも試せます。起動時に外部のJavaは呼びません。
 
-対象は引数なしの標準形の `main` と、文字列リテラルの `System.out.println(String)` です。アプリ引数やJARは未対応です。
+クラス自身が宣言した `private` 以外の `static void main(String[])` と `static void main()` に対応します。両方あれば前者に空の配列を渡します。文字列リテラルを `System.out.println(String)` で表示できます。インスタンスの `main`、アプリ引数、JARは未対応です。
 
 [サンプルを追加する](docs/tutorials/build.md)ときは、[examples/](examples/) の下に `.java` を置いて `pixi run compile` を実行します。Pythonへの登録は不要です。コンパイルしたクラスは `pixi run neuraljvm -cp build/classes HelloWorld`、静的メソッドは `pixi run fixed Methods.twice 10` のように実行できます。
 
@@ -47,7 +47,7 @@ sum(100) = 5050  (806 steps)
 | コマンド | 使う環境 | 処理 |
 | --- | --- | --- |
 | `pixi run demo` | Python 3.12 と NumPy | 配布用の重みを使って計算する |
-| `pixi run build` | 上記に OpenJDK 21 LTS を追加 | 重みを作り、Javaの結果と40件照合する |
+| `pixi run build` | 上記に OpenJDK 25 LTS を追加 | 重みを作り、Javaの結果と40件照合する |
 | `pixi run test` | ビルドと同じ環境 | Javaとの照合を含む全テストを実行する |
 
 Javaソースのコンパイルは `javac`、バイトコードの読み出しは `javap`、正解の計算は `java` が担当します。Pixiがプロジェクト内に3つとも用意するので、PC全体へのJDKのインストールや `JAVA_HOME` の手動設定は不要です。[手元のPython環境を使う方法](#手元のpython環境を使う)もあります。
@@ -91,7 +91,7 @@ python -m pip install -r requirements.txt
 python -m examples.sum 3 10 100
 ```
 
-重みを作る場合はJDKの `bin` をPATHに追加するか、`JAVA_HOME` をJDKのルートに設定します。標準はOpenJDK 21 LTSです。実行用のJREだけではビルドに必要なツールが揃いません。
+重みを作る場合はJDKの `bin` をPATHに追加するか、`JAVA_HOME` をJDKのルートに設定します。標準はOpenJDK 25 LTSです。実行用のJREだけではビルドに必要なツールが揃いません。
 
 ```sh
 python -m examples.sum.build
@@ -122,10 +122,10 @@ Windowsの [run.cmd](run.cmd) と `run.cmd build` は、ルートの `.venv` を
 
 専用方式は9種類の命令、ローカル変数2個、スタック2段に対応します。サンプルの入力は −512〜500 で、桁あふれが起きない計算を対象にします。
 
-固定方式は32ビットの整数加減算、条件分岐、同一クラスの整数1引数・整数戻り値の静的呼び出し、整数配列の一部に対応します。上限は連結後256命令、ローカル変数4個、スタック5段、呼び出し深さ32、配列ごとに16要素、標準で8,192ステップです。Java 8〜21のクラスファイルの一部を読みます。一般的なバイトコード検証、オブジェクト生成、例外処理、標準ライブラリには未対応です。自分で用意した信頼できる例を使ってください。
+固定方式は32ビットの整数加減算、条件分岐、同一クラスの整数1引数・整数戻り値の静的呼び出し、整数配列の一部に対応します。上限は連結後256命令、ローカル変数4個、スタック5段、呼び出し深さ32、配列ごとに16要素、標準で8,192ステップです。Java 8〜25のクラスファイル（52.0〜69.0）の一部を読みます。プレビュー形式は未対応です。一般的なバイトコード検証、オブジェクト生成、例外処理、標準ライブラリには未対応です。自分で用意した信頼できる例を使ってください。
 
 ## 参考資料とライセンス
 
-[Percepta Transformer VM](https://github.com/Percepta-Core/transformer-vm) と [Java仮想マシンの命令仕様](https://docs.oracle.com/javase/specs/jvms/se19/html/jvms-6.html) を参考にしました。
+[Percepta Transformer VM](https://github.com/Percepta-Core/transformer-vm) と [Java仮想マシンの命令仕様](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-6.html) を参考にしました。
 
 このプロジェクトのコードと同梱サンプルの重みは [Apache License 2.0](LICENSE) で配布します。

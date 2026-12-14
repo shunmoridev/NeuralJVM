@@ -50,4 +50,4 @@ pixi run fixed Numbers.fib 47
 
 </details>
 
-[Java仮想マシンの加算命令の仕様](https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-6.html#jvms-6.5.iadd)
+[Java仮想マシンの加算命令の仕様](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-6.html#jvms-6.5.iadd)

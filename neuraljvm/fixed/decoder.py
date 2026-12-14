@@ -80,7 +80,7 @@ def _control():
         layer.positive(WRAP, -(2**31) * one - raw, active)
 
     emit(HALT, one - depth, op["ireturn"] + op["areturn"] + op["return"])
-    # JVMS SE 21 §4.1 numbers constant-pool entries from 1, leaving 0 for steps without output.
+    # JVMS SE 25 §4.1 numbers constant-pool entries from 1, leaving 0 for steps without output.
     emit(PRINT, op["println"], a)
     emit(WRITE, op["invokestatic"], depth + one)
     emit(READ, op["ireturn"], depth)
@@ -136,7 +136,7 @@ def _update():
         if i + 3 < STACK:
             emit(slot, store, stack[i + 3])
     emit(TOP, op["const"], arg)
-    # JVMS SE 21 §6.5 (iadd, isub) keeps the low 32 bits. For isub the top operand is subtracted.
+    # JVMS SE 25 §6.5 (iadd, isub) keeps the low 32 bits. For isub the top operand is subtracted.
     emit(TOP, op["iadd"], a + b + 2**32 * wrap)
     emit(TOP, op["isub"], b - a + 2**32 * wrap)
     emit(TOP, op["iaload"], saved[TOP])
@@ -152,7 +152,7 @@ def _update():
         emit(TOP, load, x[slot])
         emit(slot, one - call - resume - save, x[slot])
         emit(slot, save, a)
-        # JVMS SE 21 §6.5 (iinc) updates a local without consuming an operand stack slot.
+        # JVMS SE 25 §6.5 (iinc) updates a local without consuming an operand stack slot.
         emit(slot, inc, arg + 2**32 * wrap)
         emit(slot, resume, saved[slot])
     return layer.build()

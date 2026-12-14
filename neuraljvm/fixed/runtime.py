@@ -86,7 +86,7 @@ def execute(model: Decoder, program: Program, *args, budget=DEFAULT_BUDGET, trac
 
 
 def _int32(n):
-    # JVMS SE 21 §2.3.1 defines int as a signed 32-bit two's-complement value.
+    # JVMS SE 25 §2.3.1 defines int as a signed 32-bit two's-complement value.
     if type(n) is not int or not -(2**31) <= n < 2**31:
         raise ValueError("Expected signed 32-bit integer")
     return n

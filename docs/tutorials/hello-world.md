@@ -24,10 +24,10 @@ uv tool install --python 3.12 .
 
 ## 2　同じクラスファイルを2回使う
 
-[Pixi](https://pixi.prefix.dev/latest/installation/) のJDK環境を使うと、OpenJDK 21をPC全体にインストールせずに試せます。`-d .` は現在のフォルダーにクラスファイルを作る指定です。
+[Pixi](https://pixi.prefix.dev/latest/installation/) のJDK環境を使うと、OpenJDK 25をPC全体にインストールせずに試せます。`-d .` は現在のフォルダーにクラスファイルを作る指定です。
 
 ```sh
-pixi run -e jdk javac -d . examples/hello-world/HelloWorld.java
+pixi run -e jdk javac --release 25 -d . examples/hello-world/HelloWorld.java
 pixi run -e jdk java HelloWorld
 neuraljvm HelloWorld
 ```
@@ -40,11 +40,11 @@ Hello, World!
 
 コマンドをインストールせずに試す場合は、最後の1行を `pixi run neuraljvm HelloWorld` に替えます。こちらはPythonとNumPyの環境で動きます。NeuralJVMの実行時には、JDKも `.java` ファイルも使いません。
 
-JDKがすでにPATHにある場合は、サンプルのディレクトリでも試せます。
+JDK 25がすでにPATHにある場合は、サンプルのディレクトリでも試せます。
 
 ```sh
 cd examples/hello-world
-javac HelloWorld.java
+javac --release 25 HelloWorld.java
 java HelloWorld
 neuraljvm HelloWorld
 ```
@@ -94,9 +94,10 @@ System.out.println("last");
 
 ## 対応範囲
 
-- 引数なしで、クラス自身が宣言した標準形の静的 `main` を起動します。文字列リテラル、空行、対応する分岐と繰り返しを扱います。
+- クラス自身が宣言した `private` 以外の `static void main(String[])` と `static void main()` を起動できます。[Java 25の起動規則](https://docs.oracle.com/javase/specs/jls/se25/html/jls-12.html#jls-12.1.4) に従い、両方あれば `String[]` 付きが優先されます。この場合は空の配列を渡します。
+- インスタンスを作る必要がある `void main()` には未対応です。上の例では `public static void main(String[] args)` を `static void main()` に書き換えて試せます。
 - `-cp` はディレクトリ1つです。アプリ引数、JAR、文字列連結、`println(int)`、`System.err`、任意の標準ライブラリ呼び出しには未対応です。
 - 失敗時は標準エラーと終了コードで知らせます。未対応の命令や参照は実行前に検査します。対象は自分で用意した信頼できるクラスです。
 - このコマンドでは固定重みを起動時に組み立てます。従来の数値計算用 `decoder.npz` は引き続き数値メソッド用に使えます。
 
-[起動の仕様](https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html) · [クラスファイルの仕様](https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html) · [実験の記録](https://github.com/shunmoridev/NeuralJVM/issues/12)
+[起動の仕様](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html) · [クラスファイルの仕様](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html) · [実験の記録](https://github.com/shunmoridev/NeuralJVM/issues/12)
