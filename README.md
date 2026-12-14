@@ -13,15 +13,15 @@ The weights are constructed directly, without training. Once they are built, inf
 
 ## Launch HelloWorld by class name
 
-From the repository root, install the command with [uv](https://docs.astral.sh/uv/) and compile the [example](examples/hello-world/HelloWorld.java) with Pixi's JDK 21:
+From the repository root, install the command with [uv](https://docs.astral.sh/uv/) and compile the [example](examples/hello-world/HelloWorld.java) with Pixi's JDK 25.
 
 ```sh
 uv tool install --python 3.12 .
-pixi run -e jdk javac -d . examples/hello-world/HelloWorld.java
+pixi run -e jdk javac --release 25 -d . examples/hello-world/HelloWorld.java
 neuraljvm HelloWorld
 ```
 
-This prints `Hello, World!`. Without installing the command, run `pixi run neuraljvm HelloWorld` after compilation. The launcher accepts a single class directory via `-cp` and calls a class's own `public static void main(String[])` with an empty argument array. The decoder signals when to print each string, and the host writes the line. This covers `System.out.println(String)` for string literals. Application arguments, JARs and general Java library calls are outside this example.
+This prints `Hello, World!`. Without installing the command, run `pixi run neuraljvm HelloWorld` after compilation. The launcher accepts one class directory via `-cp`. It looks for a non-private `static void main(String[])` or `static void main()` declared by the class. If both exist, it calls the first with an empty array. Instance main methods are unsupported. The decoder signals when to print each string, and the host writes the line. This covers `System.out.println(String)` for string literals. Application arguments, JARs and general Java library calls are outside this example.
 
 To add a sample, put a `.java` file anywhere under [examples/](examples/) and run `pixi run compile`. No Python registration is needed. Launch a supported main class with `pixi run neuraljvm -cp build/classes HelloWorld` or call a static method with `pixi run fixed Methods.twice 10`. To compile selected files or build weights for one method, see `pixi run build --help` and the [sample guide (Japanese)](docs/tutorials/build.md).
 
@@ -46,7 +46,7 @@ Pixi prepares the environment on first use. [pixi.toml](pixi.toml) declares the 
 | Task | Environment | What it does |
 | --- | --- | --- |
 | `pixi run demo` | Python 3.12 + NumPy | Run the shipped weights without Java |
-| `pixi run build` | Python 3.12 + NumPy + OpenJDK 21 LTS | Compile the example and check 40 inputs against Java |
+| `pixi run build` | Python 3.12 + NumPy + OpenJDK 25 LTS | Compile the example and check 40 inputs against Java |
 | `pixi run test` | Same as build | Run the full test suite, including the JDK comparisons |
 
 The build environment provides `javac` to compile Java, `javap` to read bytecode and `java` to compute reference answers. Pixi sets up these tools for the project without requiring a system JDK or a manual `JAVA_HOME` setting. [Already have Python?](#using-an-existing-python-environment)
@@ -61,7 +61,7 @@ pixi run fixed Calls.sumRecursive 10
 pixi run fixed ArrayOps.sort "[3,-2,3,1]"
 ```
 
-`compile` uses JDK 21 to build the [examples](examples/fixed/) under `build/classes/` and independently creates `build/decoder.npz`. Each `fixed` command reads that same file and a selected method without invoking Java. The results above are 20, 55, 55 and `[-2, 1, 3, 3]`. Use `--classes` to point at a different directory of compatible class files.
+`compile` uses JDK 25 to build the [examples](examples/fixed/) under `build/classes/` and independently creates `build/decoder.npz`. Each `fixed` command reads that same file and a selected method without invoking Java. The results above are 20, 55, 55 and `[-2, 1, 3, 3]`. Use `--classes` to point at a different directory of compatible class files.
 
 `pixi run methods` generates separate weights for three methods. `pixi run compare` loads the shared weights once, alternates those programs across 3,039 inputs checked against Java, and measures both approaches. See [experiment 003](https://github.com/shunmoridev/NeuralJVM/issues/3) for results.
 
@@ -87,7 +87,7 @@ python -m pip install -r requirements.txt
 python -m examples.sum 3 10 100
 ```
 
-To rebuild locally, set `JAVA_HOME` to a full JDK or put its `bin` directory on PATH. A JRE alone lacks the build tools. OpenJDK 21 LTS is the reference version.
+To rebuild locally, set `JAVA_HOME` to a full JDK or put its `bin` directory on PATH. A JRE alone lacks the build tools. OpenJDK 25 LTS is the reference version.
 
 ```sh
 python -m examples.sum.build
@@ -102,7 +102,7 @@ Run `python -m unittest discover -s tests -v` for local tests. Rebuild tests are
 
 The specialized demo accepts −512 through 500 and uses nine opcodes, two integer locals and two stack slots. It assumes no signed overflow.
 
-The fixed decoder supports selected static methods with signed 32-bit addition, subtraction, increments, branches, same-class calls with one integer argument and result, and small integer arrays. Limits are 256 linked instructions, four locals, five operand slots, 32 nested calls, 16 elements per array and 8,192 steps by default. The class reader targets a subset of Java 8–21 class files. Use trusted examples. This research prototype lacks general verification, object allocation, exception handling and standard library support.
+The fixed decoder supports selected static methods with signed 32-bit addition, subtraction, increments, branches, same-class calls with one integer argument and result, and small integer arrays. Limits are 256 linked instructions, four locals, five operand slots, 32 nested calls, 16 elements per array and 8,192 steps by default. The class reader targets a subset of Java 8–25 class files (52.0–69.0) and rejects preview versions. Use trusted examples. This research prototype lacks general verification, object allocation, exception handling and standard library support.
 
 ## Repository
 
@@ -118,6 +118,6 @@ The fixed decoder supports selected static methods with signed 32-bit addition, 
 
 ## References and license
 
-The implementation draws on [Percepta Transformer VM](https://github.com/Percepta-Core/transformer-vm) and the [Java Virtual Machine instruction set](https://docs.oracle.com/javase/specs/jvms/se19/html/jvms-6.html).
+The implementation draws on [Percepta Transformer VM](https://github.com/Percepta-Core/transformer-vm) and the [Java Virtual Machine instruction set](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-6.html).
 
 The project code and included example weights are distributed under the [Apache License 2.0](LICENSE).

@@ -29,7 +29,7 @@ def decode(data):
         if opcode in _PLAIN:
             op, args = _PLAIN[opcode], ()
         elif opcode in _BRANCH:
-            # JVMS SE 21 §6.5 (goto, if<cond>, if_icmp<cond>) measures signed offsets from the opcode.
+            # JVMS SE 25 §6.5 (goto, if<cond>, if_icmp<cond>) measures signed offsets from the opcode.
             op, args = _BRANCH[opcode], (offset + reader.number(signed=True),)
         elif opcode in (0x10, 0x11):
             op = "bipush" if opcode == 0x10 else "sipush"

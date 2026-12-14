@@ -14,7 +14,7 @@ fixed = "python -m examples.fixed"
 neuraljvm = "python -m neuraljvm"
 
 [feature.jdk.dependencies]
-openjdk = "21.*"
+openjdk = "25.*"
 
 [feature.jdk.tasks]
 build = "python -m examples.sum.build"

@@ -10,8 +10,9 @@ from unittest.mock import patch
 
 import numpy as np
 
+from neuraljvm import JAVA_RELEASE
 from neuraljvm.__main__ import main
-from neuraljvm.classfile import ClassFile, load_main
+from neuraljvm.classfile import ClassFile, load_main, load_program
 from neuraljvm.fixed import execute, make_decoder
 from neuraljvm.jdk import jdk_bin
 
@@ -61,11 +62,29 @@ class LauncherParityTests(unittest.TestCase):
             class Silent {
                 public static void main(String[] args) {}
             }
-            class NotPublic {
-                static void main(String[] args) {}
+            class PackageMain {
+                static void main(String[] args) { System.out.println("package"); }
+            }
+            class NoArgs {
+                protected static void main() { System.out.println("no arguments"); }
+            }
+            class Both {
+                static void main() { System.out.println("no arguments"); }
+                static void main(String[] args) { System.out.println("array"); }
+            }
+            class PrivateOverload {
+                private static void main(String[] args) { System.out.println("private"); }
+                static void main() { System.out.println("no arguments"); }
+            }
+            class Private {
+                private static void main(String[] args) {}
             }
             class NotStatic {
                 public void main(String[] args) {}
+                static void main() { System.out.println("must not fall back"); }
+            }
+            class Helper {
+                static void run() {}
             }
             class WrongType {
                 public static int main(int arg) { return arg; }
@@ -88,11 +107,13 @@ class LauncherParityTests(unittest.TestCase):
                 public static void main(String[] args) { System.out.println("wide"); }
             }
         ''', encoding="utf-8")
-        subprocess.run([cls.jdk / "javac", "-encoding", "UTF-8", "-d", cls.directory,
+        subprocess.run([cls.jdk / "javac", "--release", str(JAVA_RELEASE),
+                        "-encoding", "UTF-8", "-d", cls.directory,
                         fixtures, HELLO], check=True, timeout=30)
 
     def test_streams_and_exit_code(self):
-        for name in ("HelloWorld", "Silent", "DifferentName", "Wide"):
+        for name in ("HelloWorld", "Silent", "DifferentName", "Wide",
+                     "PackageMain", "NoArgs", "Both", "PrivateOverload"):
             with self.subTest(name=name):
                 java = subprocess.run([self.jdk / "java", "-cp", self.directory, name],
                                       capture_output=True, check=True, timeout=15)
@@ -128,7 +149,7 @@ class LauncherParityTests(unittest.TestCase):
             np.testing.assert_array_equal(before, after, strict=True)
 
     def test_reject_before_printing(self):
-        for name in ("NotPublic", "NotStatic", "WrongType", "UnsupportedField", "UnsupportedCall"):
+        for name in ("Private", "NotStatic", "Helper", "WrongType", "UnsupportedField", "UnsupportedCall"):
             out, err = io.StringIO(), io.StringIO()
             with self.subTest(name=name), redirect_stdout(out), redirect_stderr(err):
                 self.assertEqual(main(["-cp", str(self.directory), name]), 1)
@@ -136,6 +157,8 @@ class LauncherParityTests(unittest.TestCase):
                 self.assertIn("neuraljvm:", err.getvalue())
         with self.assertRaisesRegex(ValueError, "Expected Alias"):
             load_main(self.directory / "HelloWorld.class", "Alias")
+        with self.assertRaisesRegex(ValueError, "Unsupported descriptor"):
+            load_program(self.directory / "Helper.class", "run")
 
     def test_malformed_string_pool_entry(self):
         original = (self.directory / "HelloWorld.class").read_bytes()

@@ -9,10 +9,11 @@ from .bytecode import Instruction
 from .fixed.layout import LOCALS, MAX_CODE, OPS, STACK, Program, keys
 
 
-MAIN_DESCRIPTOR = "([Ljava/lang/String;)V"
 ARGUMENTS = "[Ljava/lang/String;"
 STRING = "Ljava/lang/String;"
 STDOUT = "Ljava/io/PrintStream;"
+# JLS SE 25 §12.1.4 prefers main(String[]) to main(), regardless of declaration order.
+MAIN_PARAMETERS = {f"({ARGUMENTS})V": (ARGUMENTS,), "()V": ()}
 
 
 @dataclass(frozen=True)
@@ -25,21 +26,23 @@ class Method:
     literals: dict[int, str] = field(default_factory=dict)
 
     def signature(self):
-        # JVMS SE 21 §§4.3.2–4.3.3 define descriptors. Outside main we accept only I and [I.
-        if self.descriptor == MAIN_DESCRIPTOR and self.max_locals >= 1:
-            return (ARGUMENTS,), "V"
-        match = re.fullmatch(r"\(((?:\[?I)*)\)(\[?I)", self.descriptor)
-        if not match:
-            raise ValueError(f"Unsupported descriptor: {self.descriptor}")
-        params = tuple(re.findall(r"\[?I", match[1]))
+        # JVMS SE 25 §§4.3.2–4.3.3 define descriptors. Outside main we accept only I and [I.
+        if self.descriptor in MAIN_PARAMETERS:
+            params, result = MAIN_PARAMETERS[self.descriptor], "V"
+        else:
+            match = re.fullmatch(r"\(((?:\[?I)*)\)(\[?I)", self.descriptor)
+            if not match:
+                raise ValueError(f"Unsupported descriptor: {self.descriptor}")
+            params = tuple(re.findall(r"\[?I", match[1]))
+            result = match[2]
         if len(params) > min(self.max_locals, LOCALS):
             raise ValueError("Too many arguments")
-        return params, match[2]
+        return params, result
 
 
 def _normalize(row, method, positions, starts):
     offset, op, args = row
-    if method.descriptor == MAIN_DESCRIPTOR:
+    if method.descriptor in MAIN_PARAMETERS:
         if op == "getstatic":
             return "const", -1
         if op in ("ldc", "ldc_w") and args[0] in method.literals:
@@ -78,7 +81,7 @@ def _normalize(row, method, positions, starts):
 
 def _check(method, tokens, start):
     params, result = method.signature()
-    # JVMS SE 21 §§2.6.1–2.6.2 place static arguments in locals starting at 0 with an empty stack.
+    # JVMS SE 25 §§2.6.1–2.6.2 place static arguments in locals starting at 0 with an empty stack.
     pending = [(start, (), params + (None,) * (LOCALS - len(params)))]
     seen = {}
     while pending:
@@ -168,6 +171,8 @@ def link(methods: dict[str, Method], entry: str) -> Program:
     total = 0
     for name in order:
         method = methods[name]
+        if name != "main" and method.descriptor in MAIN_PARAMETERS:
+            raise ValueError(f"Unsupported descriptor: {method.descriptor}")
         if not method.code or method.code[0].offset != 0:
             raise ValueError(f"Missing first instruction in {name}")
         starts[name] = total

@@ -17,7 +17,7 @@ from neuraljvm.program import link
 
 class ClassReaderTests(unittest.TestCase):
     def test_corrupt_data(self):
-        for data in (b"", b"bad!", bytes.fromhex("cafebabe00000042")):
+        for data in (b"", b"bad!"):
             with self.assertRaises(ValueError):
                 ClassFile(data)
         for data in (b"\x84\x00", b"\xff", b"\xa7"):
@@ -90,6 +90,19 @@ class JavaParityTests(unittest.TestCase):
                 with patch("subprocess.run", side_effect=AssertionError("No Java during inference")):
                     self.assertEqual(execute(self.model, load_program(file, name), 10),
                                      execute(self.model, link(via_text, name), 10))
+
+    def test_java_25_target_and_version_boundaries(self):
+        raw = (self.directory / "Sum.class").read_bytes()
+        self.assertEqual(raw[:8], bytes.fromhex("cafebabe00000045"))
+        for major in range(52, 70):
+            with self.subTest(major=major):
+                self.assertEqual(ClassFile(raw[:6] + major.to_bytes(2, "big") + raw[8:]).name, "Sum")
+        for major, minor in ((51, 0), (70, 0), (69, 1), (69, 65535), (65, 65535)):
+            data = raw[:4] + minor.to_bytes(2, "big") + major.to_bytes(2, "big") + raw[8:]
+            with self.subTest(major=major, minor=minor), self.assertRaisesRegex(
+                ValueError, rf"Unsupported class version {major}\.{minor}"
+            ):
+                ClassFile(data)
 
     def test_truncated_classfile(self):
         raw = (self.directory / "Numbers.class").read_bytes()

@@ -16,10 +16,10 @@ public class MyMath {
 }
 ```
 
-OpenJDK 21のコンパイラでクラスファイルを作り、命令を表示します。
+OpenJDK 25のコンパイラでクラスファイルを作り、命令を表示します。
 
 ```sh
-pixi run -e jdk javac -d build/classes build/MyMath.java
+pixi run -e jdk javac --release 25 -d build/classes build/MyMath.java
 pixi run -e jdk javap -c -classpath build/classes MyMath
 ```
 
@@ -48,4 +48,4 @@ pixi run fixed MyMath.plusSeven 10 --trace
 
 扱うのは引数と結果が `int` または `int[]` の静的メソッドの一部です。クラスの初期化処理、同名の静的メソッドのオーバーロード、例外ハンドラーなどは未対応です。実験には自分で作ったクラスを使ってください。
 
-[Javaクラスファイル仕様のCode属性](https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html#jvms-4.7.3)
+[Javaクラスファイル仕様のCode属性](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.7.3)
