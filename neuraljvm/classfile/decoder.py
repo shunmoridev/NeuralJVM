@@ -1,23 +1,7 @@
 from ..bytecode import Instruction
 from ..fixed.layout import MAX_CODE
+from . import opcodes
 from .binary import _Reader
-
-
-_PLAIN = {
-    0xb1: "return",
-    0x02: "iconst_m1", 0x2e: "iaload", 0x4f: "iastore", 0x60: "iadd", 0x64: "isub",
-    0xac: "ireturn", 0xb0: "areturn", 0xbe: "arraylength",
-    **{0x03 + i: f"iconst_{i}" for i in range(6)},
-    **{base + i: f"{op}_{i}" for base, op in (
-        (0x1a, "iload"), (0x2a, "aload"), (0x3b, "istore"), (0x4b, "astore")
-    ) for i in range(4)},
-}
-_CONDITIONS = ("eq", "ne", "lt", "ge", "gt", "le")
-_BRANCH = {
-    0xa7: "goto",
-    **{0x99 + i: "if" + suffix for i, suffix in enumerate(_CONDITIONS)},
-    **{0x9f + i: "if_icmp" + suffix for i, suffix in enumerate(_CONDITIONS)},
-}
 
 
 def decode(data):
@@ -26,20 +10,28 @@ def decode(data):
     while reader.pos < len(reader.data):
         offset = reader.pos
         opcode = reader.number(1)
-        if opcode in _PLAIN:
-            op, args = _PLAIN[opcode], ()
-        elif opcode in _BRANCH:
-            # JVMS SE 25 §6.5 (goto, if<cond>, if_icmp<cond>) measures signed offsets from the opcode.
-            op, args = _BRANCH[opcode], (offset + reader.number(signed=True),)
-        elif opcode in (0x10, 0x11):
-            op = "bipush" if opcode == 0x10 else "sipush"
-            args = (reader.number(opcode - 0x0f, signed=True),)
+        # JVMS SE 25 §4.9.1 forbids jsr, ret and jsr_w from class version 51.0 onward.
+        if opcode in (0xa8, 0xa9, 0xc9) or opcode in opcodes.RESERVED:
+            raise ValueError(f"Forbidden opcode 0x{opcode:02x} at byte {offset}")
+        if opcode in opcodes.PLAIN:
+            op, args = opcodes.PLAIN[opcode], ()
+        elif opcode in opcodes.U1:
+            op, args = opcodes.U1[opcode], (reader.number(1),)
+        elif opcode in opcodes.U2:
+            op, args = opcodes.U2[opcode], (reader.number(2),)
+        elif opcode in opcodes.SIGNED:
+            op, size = opcodes.SIGNED[opcode]
+            args = (reader.number(size, signed=True),)
+        elif opcode in opcodes.BRANCH or opcode in opcodes.BRANCH_WIDE:
+            # JVMS SE 25 §6.5 measures branch offsets from the opcode itself.
+            wide = opcode in opcodes.BRANCH_WIDE
+            op = (opcodes.BRANCH_WIDE if wide else opcodes.BRANCH)[opcode]
+            args = (offset + reader.number(4 if wide else 2, signed=True),)
         elif opcode == 0x84:
-            op, args = "iinc", (reader.number(1), reader.number(1, signed=True))
-        elif opcode in (0x12, 0x13, 0xb2, 0xb6, 0xb8):
-            op = {0x12: "ldc", 0x13: "ldc_w", 0xb2: "getstatic",
-                  0xb6: "invokevirtual", 0xb8: "invokestatic"}[opcode]
-            args = (reader.number(1 if opcode == 0x12 else 2),)
+            op = opcodes.SPECIAL[opcode]
+            args = (reader.number(1), reader.number(1, signed=True))
+        elif opcode in opcodes.SPECIAL:
+            raise ValueError(f"Unsupported operand format for {opcodes.SPECIAL[opcode]} at byte {offset}")
         else:
             raise ValueError(f"Unsupported opcode 0x{opcode:02x} at byte {offset}")
         code.append(Instruction(offset, op, args))
