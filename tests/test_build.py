@@ -104,7 +104,7 @@ public class Extra {
             build([self.src], self.out, method="fourTimes")
         before = {file: file.read_bytes() for file in self.out.rglob("*") if file.is_file()}
         for method, error in [("missing", "No static method"), ("pair", "Expected static int"),
-                              ("unsupported", "Unsupported opcode")]:
+                              ("unsupported", "Unsupported bytecode at 2: imul")]:
             with self.subTest(method=method), self.assertRaisesRegex(ValueError, error):
                 build([self.src], self.out, method=method)
         self.src.write_text("not a Java class")
