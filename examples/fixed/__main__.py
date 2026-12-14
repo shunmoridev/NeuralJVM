@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from neuraljvm.classfile import load_program
+from neuraljvm.classfile import class_file_path, load_program
 from neuraljvm.fixed import DEFAULT_BUDGET, DEPTH, LOCAL, OPS, TOP, Decoder, execute
 
 from .build import CLASSES, MODEL
@@ -17,11 +17,11 @@ def main():
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     args = parser.parse_args()
-    owner, _, method = args.method.partition(".")
-    if not owner.isidentifier() or not method.isidentifier():
+    owner, _, method = args.method.rpartition(".")
+    if not owner or not method.replace("$", "_").isidentifier():
         parser.error("Use Class.method")
     try:
-        program = load_program(args.classes / (owner + ".class"), method)
+        program = load_program(class_file_path(args.classes, owner), method)
         decoder = Decoder.load(args.weights)
 
         def trace(step, row, state, nxt):

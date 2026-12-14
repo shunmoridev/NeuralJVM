@@ -5,8 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from examples.fixed.build import SOURCES
+from examples.fixed.build import EXAMPLES
 from examples.sum.build import OUTPUT
+from neuraljvm.build import java_sources
 from neuraljvm.bytecode import parse_method
 from neuraljvm.classfile import ClassFile, decode, load_program
 from neuraljvm.fixed import MAX_ARRAY, MAX_DEPTH, Decoder, execute, make_decoder
@@ -35,7 +36,7 @@ class JavaParityTests(unittest.TestCase):
         folder = TemporaryDirectory(dir=OUTPUT.parent)
         cls.addClassCleanup(folder.cleanup)
         cls.directory = Path(folder.name)
-        compile_java(cls.directory, *SOURCES, Path(__file__).with_name("Oracle.java"))
+        compile_java(cls.directory, *java_sources([EXAMPLES]), Path(__file__).with_name("Oracle.java"))
         path = cls.directory / "model.npz"
         make_decoder().save(path)
         cls.model = Decoder.load(path)

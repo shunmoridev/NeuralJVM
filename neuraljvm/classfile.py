@@ -216,6 +216,13 @@ class ClassFile:
         return methods
 
 
+def class_file_path(directory: Path, class_name: str) -> Path:
+    parts = class_name.split(".")
+    if class_name.endswith(".class") or not all(part.replace("$", "_").isidentifier() for part in parts):
+        raise ValueError("Expected a class name without a path or .class suffix")
+    return directory.joinpath(*parts).with_suffix(".class")
+
+
 def load_program(path: Path, name: str):
     return link(ClassFile(path.read_bytes()).reachable(name), name)
 

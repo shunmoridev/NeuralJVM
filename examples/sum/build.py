@@ -1,13 +1,11 @@
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from neuraljvm.build import main as build_cli, save_specialized
 from neuraljvm.bytecode import parse_method
-from neuraljvm.compiler import bake
 from neuraljvm.jdk import compile_java, disassemble, reference
-from neuraljvm.weights import Weights
-
-from . import run_sum
 
 
 SOURCE = Path(__file__).with_name("Sum.java")
@@ -22,20 +20,15 @@ def build(source: Path, output: Path) -> None:
         compile_java(directory, source)
         listing = disassemble(directory, "Sum")
         code = parse_method(listing, "public static int sum(int);")
-        candidate = Path(directory) / "sum.npz"
-        bake(code).save(candidate)
-        model = Weights.load(candidate)
         answers = reference(directory, "Sum", *SAMPLES)
-        for n, expected in zip(SAMPLES, answers, strict=True):
-            answer, _ = run_sum(model, n)
-            if answer != int(expected):
-                raise ValueError(f"n={n}: model={answer}, Java={expected}")
-        candidate.replace(output)
+        save_specialized(code, output, zip(SAMPLES, map(int, answers), strict=True))
     print(f"{len(code)} instructions, {len({row.op for row in code})} opcodes")
     print(f"Matched Java on {len(SAMPLES)} inputs")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        raise SystemExit(build_cli(sys.argv[1:]))
     try:
         build(SOURCE, OUTPUT)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
