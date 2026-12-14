@@ -1,4 +1,6 @@
-# 001 · ループの減らし方を変えると、重みは何個変わるか
+# 専用重みの比較記録　ループの減らし方を変えると、重みは何個変わるか
+
+[入門実験001　2つの数を足す](../../docs/tutorials/java-to-weights.md) · [入門実験004　ループで1からnまで足す](../../docs/tutorials/trace.md) · [実験一覧](../)
 
 [サンプル](../../examples/sum/) · [テスト](../../tests/test_rebuild.py) · [設計](../../docs/architecture.md)
 

@@ -1,62 +1,77 @@
-# 1　Javaと重み
+# 1　スタックに積んだ2つの数を足す
 
-[目次](README.md) · [次へ　ループを追う](trace.md)
+[目次](README.md) · [次へ　引き算と値の順番](subtract.md)
 
-## 10を2倍にする
+`add(3, 5)` の答えは8です。では、足し算が1回なのに、なぜ実行に4ステップかかるのでしょうか。
 
-[Methods.java](../../examples/methods/Methods.java) を開くと、次のメソッドがあります。メソッドは、ここでは「整数を受け取り、整数を返す処理のまとまり」と考えてください。
+リポジトリのルートで次のコマンドを実行してください。[Pixi](https://pixi.prefix.dev/latest/installation/) が初回にPythonとNumPyを用意します。
+
+```sh
+pixi run demo 3 5 --trace
+```
+
+```text
+1  pc=0  iload_0    top=3
+2  pc=1  iload_1    top=5
+3  pc=2  iadd       top=8
+4  pc=3  ireturn    top=8
+add(3, 5) = 8  (4 steps)
+```
+
+## 1行のJavaが4命令になる
+
+[Arithmetic.java](../../examples/arithmetic/Arithmetic.java) の最初のメソッドを見てみましょう。`a` に3、`b` に5が入ります。
 
 ```java
-public static int twice(int n) {
-    return n + n;
+public static int add(int a, int b) {
+    return a + b;
 }
 ```
 
-このメソッド用の重みを作ってから、10と −3 を入力します。
+Javaのコンパイラはこの式を、短い命令の列に変換します。これが**バイトコード**です。NeuralJVMではTransformerを1回通るごとに、1命令ずつ進みます。
 
-```sh
-pixi run methods twice
-pixi run method build/methods/twice.npz 10 -3
-```
+計算の途中で値を積んでおく場所が**スタック**です。下の表では右端が一番上です。実行ログの `top` にはこの位置の数だけが表示されます。
 
-```text
-twice(10) = 20  (4 steps)
-twice(-3) = -6  (4 steps)
-```
-
-## 4ステップの中身
-
-OpenJDKの `javac` は、Javaを「バイトコード」という短い命令の列に変換します。`javap` はその命令を人間が読める形で表示します。バイトコードで値を一時的に置く場所をスタックと呼びます。表の右側が一番上です。
-
-| 順番 | 命令 | 何が起きるか | 操作後のスタック |
+| ステップ | 命令 | 何が起きたか | スタックの変化 |
 | ---: | --- | --- | --- |
-| 1 | `iload_0` | 変数0にある10を取り出して積む | [10] |
-| 2 | `iload_0` | 同じ10をもう一度積む | [10, 10] |
-| 3 | `iadd` | 2個を取り出し、和を積む | [20] |
-| 4 | `ireturn` | 一番上の20を答えとして返す | 実行終了 |
+| 1 | `iload_0` | 1つ目の引数を積む | `[] → [3]` |
+| 2 | `iload_1` | 2つ目の引数を積む | `[3] → [3, 5]` |
+| 3 | `iadd` | 2つ取り出し、和を積む | `[3, 5] → [8]` |
+| 4 | `ireturn` | 一番上の8を返す | 実行終了 |
 
-## 重みの中に何が入ったのか
+2行目で `top=5` になっても、3はその下に残っています。3行目で初めて3と5を一緒に使います。左端は実行回数、`pc` は実行した命令の番号です。命令番号は0から始まります。
 
-この実験の重みは、計算に使う係数を並べた数値の表です。たとえば2つの値にそれぞれ1を掛けて足せば、和が求められます。NeuralJVMではさらに「今が3番目の命令なら、その和を採用する」という条件も数値で表します。
+## Transformerには何を渡したのか
 
 ```text
-作るとき
-Methods.java → javac → Methods.class → javap → 4命令 → 専用の重み twice.npz
-                                   └→ javaで答え合わせ
-
-動かすとき
-twice.npz と 10 → 同じ計算を4回繰り返す → 20
+Javaから取り出した命令列    iload_0  iload_1  iadd  ireturn
+入力する値                 3 と 5
 ```
 
-`pixi run methods twice` はJavaの結果と −512 から500までの入力を照合します。照合結果を重みに学習させる処理はありません。実行時には引数だけを変えられます。
+`demo` は[配布している命令列](../../examples/arithmetic/Arithmetic.javap)を読みます。手元にJavaがなくても動くのは、あらかじめOpenJDKでこの命令列を取り出してあるためです。`Arithmetic.java` を編集しても `demo` の命令は変わりません。編集したソースを動かす方法は[発展編](class-files.md)で扱います。
+
+Transformerの重みは、命令に応じて値をどう動かすかを表す数値の表です。今回の `iadd` では、スタックの上の2つにそれぞれ1を掛けて足した値を、次の状態に残します。重みは[固定の規則](../../neuraljvm/fixed/decoder.py)から組み立てます。答えを学習する工程はありません。
 
 ## 試してみる
 
-`twice(0)` と `twice(500)` でステップ数は変わるでしょうか。
+2つ目の引数を変えてみましょう。どの行から表示が変わるでしょうか。
+
+```sh
+pixi run demo 3 9 --trace
+```
 
 <details>
 <summary>答えを見る</summary>
 
-どちらも4ステップです。値は0と1,000に変わります。実行する4命令の並びは同じです。次の章では、入力によって回数が変わる例を扱います。
+2行目からです。`top` は `3 → 9 → 12 → 12` と変わります。命令は同じ4つです。
 
 </details>
+
+<details>
+<summary>Javaに直接 return 3 + 5; と書くとどうなる？</summary>
+
+OpenJDK 25で試すと、`bipush 8` と `ireturn` の2命令になりました。コンパイル時に8が求まるためです。引数で値を渡せば、実行中に `iadd` が働くところを観察できます。
+
+</details>
+
+[次へ　引き算で値の順番を確かめる →](subtract.md)

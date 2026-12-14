@@ -1,0 +1,31 @@
+public class Arithmetic {
+  public Arithmetic();
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  public static int add(int, int);
+    Code:
+       0: iload_0
+       1: iload_1
+       2: iadd
+       3: ireturn
+
+  public static int subtract(int, int);
+    Code:
+       0: iload_0
+       1: iload_1
+       2: isub
+       3: ireturn
+
+  public static int max(int, int);
+    Code:
+       0: iload_0
+       1: iload_1
+       2: if_icmple     7
+       5: iload_0
+       6: ireturn
+       7: iload_1
+       8: ireturn
+}

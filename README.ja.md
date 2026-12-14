@@ -1,8 +1,8 @@
 # NeuralJVM
 
-[English](README.md) · [はじめてのNeuralJVM（全6章）](docs/tutorials/) · [ロードマップと実験結果](https://github.com/shunmoridev/NeuralJVM/issues/1)
+[English](README.md) · [入門チュートリアル](docs/tutorials/) · [7つの実験と結果](experiments/) · [開発ロードマップ](https://github.com/shunmoridev/NeuralJVM/issues/1)
 
-JavaのバイトコードをTransformerで1命令ずつ実行する実験です。メソッドごとに専用の重みを作る方式と、重みを固定して入力する命令列を切り替える方式を試せます。
+JavaのバイトコードをTransformerで1命令ずつ実行する実験です。最初は **`add(3, 5)` が8を返すまで** を追います。
 
 ## クラス名でHelloWorldを起動する
 
@@ -22,14 +22,59 @@ neuraljvm HelloWorld
 
 [4命令を追う教材](docs/tutorials/hello-world.md) · [コマンド代替エピック](https://github.com/shunmoridev/NeuralJVM/issues/11)
 
-## まず動かす
+## まず2つの数を足す
 
-実行に必要なのはPython 3.10以上とNumPyです。CPUで動き、Javaのインストールやモデルの学習は不要です。
-
-[Pixiをインストール](https://pixi.prefix.dev/latest/installation/)したら、リポジトリのルートで次のコマンドを実行します。初回は必要な環境を自動で準備します。
+[Pixi](https://pixi.prefix.dev/latest/installation/) を用意し、リポジトリのルートで実行します。初回にPythonとNumPyが入ります。CPUで動き、Javaやモデルの学習は不要です。
 
 ```sh
-pixi run demo 3 10 100
+pixi run demo 3 5 --trace
+```
+
+```text
+1  pc=0  iload_0    top=3
+2  pc=1  iload_1    top=5
+3  pc=2  iadd       top=8
+4  pc=3  ireturn    top=8
+add(3, 5) = 8  (4 steps)
+```
+
+3を積む、5を積む、足す、返す。Javaの `return a + b;` はこの4命令になります。`pixi run demo` だけでも同じ入力で答えが出ます。
+
+**[第1章でスタックの変化を見る →](docs/tutorials/java-to-weights.md)**
+
+## 実験を順番に進める
+
+最初の3章では [Arithmetic.java](examples/arithmetic/Arithmetic.java) から取り出した[命令列](examples/arithmetic/Arithmetic.javap)を使います。入力や命令を替えても重みは共通です。
+
+| 章 | 試すコマンド | 結果 |
+| --- | --- | --- |
+| [1　スタックと足し算](docs/tutorials/java-to-weights.md) | `pixi run demo 3 5` | 8 |
+| [2　引き算と値の順番](docs/tutorials/subtract.md) | `pixi run demo --op subtract 8 3` | 5 |
+| [3　条件分岐](docs/tutorials/branch.md) | `pixi run demo --op max 3 5` | 5 |
+
+第4章の前に一度だけ、次のコマンドを実行します。
+
+```sh
+pixi run compile
+```
+
+Pixiがプロジェクト用のOpenJDK 25を用意します。`compile` でクラスファイルと共通の重み `build/decoder.npz` を作り、`fixed` で読み込みます。実行時にJavaは起動しません。
+
+| 章 | 試すコマンド | 結果 |
+| --- | --- | --- |
+| [4　ループで1からnまで足す](docs/tutorials/trace.md) | `pixi run fixed Sum.sum 10` | 55 |
+| [5　複数の変数を更新する](docs/tutorials/fibonacci.md) | `pixi run fixed Numbers.fib 10` | 55 |
+| [6　再帰で呼び出し元に戻る](docs/tutorials/calls-and-arrays.md) | `pixi run fixed Calls.sumRecursive 3` | 6 |
+| [7　配列を読み書きする](docs/tutorials/arrays.md) | `pixi run fixed ArrayOps.sort "[3,-2,3,1]"` | `[-2, 1, 3, 3]` |
+
+どの例も `--trace` で途中の様子を確認できます。Javaを編集したときは再度 `pixi run compile` を実行し、例えば `pixi run fixed Arithmetic.add 3 5` で新しいクラスを試せます。`demo` は配布時の命令列を使い続けます。
+
+## 2つの実行方式を比較する
+
+入門で使う**固定方式**は、プログラムを命令列として渡します。**専用方式**ではメソッドごとに命令を重みに組み込みます。以前の `demo` で試せたループの専用重みは `pixi run sum` で使えます。
+
+```sh
+pixi run sum 3 10 100
 ```
 
 ```text
@@ -38,91 +83,42 @@ sum(10) = 55  (86 steps)
 sum(100) = 5050  (806 steps)
 ```
 
-`sum(3)` では、合計が 0 → 3 → 5 → 6 と変わります。変数の読み書き、条件の判定、ループ先への移動も1命令ずつ進むので、答えが出るまでに30ステップかかります。
+| コマンド | 何を確かめるか |
+| --- | --- |
+| `pixi run build` | `Sum.sum` 専用の重みを作り、Javaと40件照合する |
+| `pixi run methods` | `twice`、`positive`、`sum` それぞれの専用重みを作る |
+| `pixi run compare` | 固定重みを一度読み、3メソッドを切り替えてJavaと3,039件照合し、両方式を計測する |
+| `pixi run test` | 配布した命令列とクラスファイルの一致、Javaとの照合を含むテストを実行する |
 
-## 何がインストールされるか
-
-依存関係は [pixi.toml](pixi.toml) に宣言し、環境ごとの具体的なバージョンを [pixi.lock](pixi.lock) に記録しています。
-
-| コマンド | 使う環境 | 処理 |
-| --- | --- | --- |
-| `pixi run demo` | Python 3.12 と NumPy | 配布用の重みを使って計算する |
-| `pixi run build` | 上記に OpenJDK 25 LTS を追加 | 重みを作り、Javaの結果と40件照合する |
-| `pixi run test` | ビルドと同じ環境 | Javaとの照合を含む全テストを実行する |
-
-Javaソースのコンパイルは `javac`、バイトコードの読み出しは `javap`、正解の計算は `java` が担当します。Pixiがプロジェクト内に3つとも用意するので、PC全体へのJDKのインストールや `JAVA_HOME` の手動設定は不要です。[手元のPython環境を使う方法](#手元のpython環境を使う)もあります。
-
-## 同じ重みで違うプログラムを動かす
-
-```sh
-pixi run compile
-pixi run fixed Methods.twice 10 --trace
-pixi run fixed Numbers.fib 10
-pixi run fixed Calls.sumRecursive 10
-pixi run fixed ArrayOps.sort "[3,-2,3,1]"
-```
-
-`compile` は [サンプル](examples/fixed/) のクラスファイルと、プログラムに依存しない共通の重み `build/decoder.npz` を用意します。`fixed` はその重みと指定した `.class` を直接読み、Javaを起動せずに実行します。上の答えは順に20、55、55、`[-2, 1, 3, 3]` です。
-
-3メソッド分の専用の重みを作るには `pixi run methods`、共通の重みを一度読み込んで使い回し、両方式を比較するには `pixi run compare` を実行します。[実験003の測定結果](https://github.com/shunmoridev/NeuralJVM/issues/3)も参照してください。
-
-## 合計専用の重みを一行の変更で作り直す
-
-[Sum.java](examples/sum/Sum.java) の `n--;` を `n -= 2;` に変えて、次の順に実行します。
-
-```sh
-pixi run build
-pixi run demo --weights build/sum.npz 10
-```
-
-10 + 8 + 6 + 4 + 2 を計算するため、結果は **30、46ステップ** になります。OpenJDK 19と21の両方で、変わった重みは1要素でした。
-
-- `examples/sum/sum.npz` は配布用の見本です。通常の起動では常にこちらを読みます。
-- `build/sum.npz` は手元で作った重みです。Javaでの実行結果と40件すべて一致したときに更新します。
-
-テストの前に `Sum.java` を元に戻してください。
+[Sum.java](examples/sum/Sum.java) で `n--;` を `n -= 2;` に変えて `pixi run build` を実行し、`pixi run sum --weights build/sum.npz 10` で試すと、`10 + 8 + 6 + 4 + 2` の結果は **30、46ステップ** になります。テストの前に元に戻してください。[重みの変化を調べた記録](experiments/001-sum/)には元のソースを変えずに再現する方法もあります。
 
 ## 手元のPython環境を使う
 
-Python 3.10以上の仮想環境があれば、Pixiを使わずに実行できます。
+Python 3.10以上の仮想環境ならPixiを使わずに実行できます。
 
 ```sh
 python -m pip install -r requirements.txt
-python -m examples.sum 3 10 100
+python -m examples.arithmetic 3 5 --trace
 ```
 
-重みを作る場合はJDKの `bin` をPATHに追加するか、`JAVA_HOME` をJDKのルートに設定します。標準はOpenJDK 25 LTSです。実行用のJREだけではビルドに必要なツールが揃いません。
+手元でコンパイルする場合はOpenJDK 25の `bin` をPATHに追加するか、`JAVA_HOME` をJDKのルートに設定します。
 
 ```sh
-python -m examples.sum.build
-python -m examples.sum --weights build/sum.npz 10
+python -m examples.fixed.build
+python -m examples.fixed Arithmetic.add 3 5
+python -m unittest discover -s tests -v
 ```
 
-Windowsの [run.cmd](run.cmd) と `run.cmd build` は、ルートの `.venv` を優先し、なければPATHの `python` を使います。これらはPixiとは独立して動きます。
+Windowsの [run.cmd](run.cmd) は引数なしで `add(3, 5)` を実行します。`run.cmd 8 3 --op subtract` で引き算、`run.cmd build` で合計専用の重みの再生成ができます。いずれも `.venv` のPythonを優先し、なければPATHの `python` を使います。
 
-`python -m unittest discover -s tests -v` でテストを実行できます。JDKが見つからない場合は再ビルドのテストだけを省略します。
+## 実装と対応範囲
 
-## どこから読むか
+- **固定方式**　[クラスの読み取り](neuraljvm/classfile/reader.py) → [命令の検査と変換](neuraljvm/program.py) → [固定重みでの実行](neuraljvm/fixed/runtime.py)。32ビット整数の加減算、条件分岐、同一クラス内の静的呼び出し（整数1引数・整数戻り値）、整数配列の一部に対応します。上限は連結後256命令、ローカル変数4個、スタック5段、呼び出し深さ32、配列ごとに16要素、標準で8,192ステップです。
+- **専用方式**　[命令の読み取り](neuraljvm/bytecode.py) → [重みへの変換](neuraljvm/specialized/compiler.py) → [保存と読み込み](neuraljvm/specialized/weights.py) → [実行](neuraljvm/specialized/runtime.py)。9種類の命令、ローカル変数2個、スタック2段に対応します。サンプルの入力は −512〜500 で、桁あふれが起きない計算を対象にします。
 
-[ソースコードの読み方](neuraljvm/) では、10を2倍にする例でJavaから実行結果までを追えます。
+Java 8〜25のクラスファイル（52.0〜69.0）の一部を読みます。プレビュー形式は未対応です。一般的なバイトコード検証、オブジェクト生成、例外処理、標準ライブラリには未対応です。自分で用意した信頼できる例を使ってください。
 
-| やりたいこと | 開く場所 |
-| --- | --- |
-| Javaのサンプルを動かす・増やす | [examples/sum/](examples/sum/) |
-| Javaの命令を読み取る仕組みを調べる | [bytecode.py](neuraljvm/bytecode.py) |
-| クラスファイルから直接読み取る | [classfile/reader.py](neuraljvm/classfile/reader.py) |
-| 固定した重みで命令を実行する | [fixed/runtime.py](neuraljvm/fixed/runtime.py) |
-| 命令を重みに変換する方法を調べる | [specialized/compiler.py](neuraljvm/specialized/compiler.py) |
-| 1ステップの計算を追う | [specialized/runtime.py](neuraljvm/specialized/runtime.py) |
-| 重みの入出力を確認する | [specialized/weights.py](neuraljvm/specialized/weights.py) |
-| 機能の追加方法を決める | [設計とフォルダーの使い分け](docs/architecture.md) |
-| 変更前後の測定結果を見る | [実験001](experiments/001-sum/) |
-
-## 対応範囲
-
-専用方式は9種類の命令、ローカル変数2個、スタック2段に対応します。サンプルの入力は −512〜500 で、桁あふれが起きない計算を対象にします。
-
-固定方式は32ビットの整数加減算、条件分岐、同一クラスの整数1引数・整数戻り値の静的呼び出し、整数配列の一部に対応します。上限は連結後256命令、ローカル変数4個、スタック5段、呼び出し深さ32、配列ごとに16要素、標準で8,192ステップです。Java 8〜25のクラスファイル（52.0〜69.0）の一部を読みます。プレビュー形式は未対応です。一般的なバイトコード検証、オブジェクト生成、例外処理、標準ライブラリには未対応です。自分で用意した信頼できる例を使ってください。
+[ソースコードの読み方](neuraljvm/) · [設計とフォルダーの使い分け](docs/architecture.md) · [依存関係](pixi.toml) · [環境ごとのバージョン](pixi.lock)
 
 ## 参考資料とライセンス
 
