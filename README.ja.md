@@ -18,6 +18,8 @@ neuraljvm HelloWorld
 
 対象は引数なしの標準形の `main` と、文字列リテラルの `System.out.println(String)` です。アプリ引数やJARは未対応です。
 
+[サンプルを追加する](docs/tutorials/build.md)ときは、[examples/](examples/) の下に `.java` を置いて `pixi run compile` を実行します。Pythonへの登録は不要です。コンパイルしたクラスは `pixi run neuraljvm -cp build/classes HelloWorld`、静的メソッドは `pixi run fixed Methods.twice 10` のように実行できます。
+
 [4命令を追う教材](docs/tutorials/hello-world.md) · [コマンド代替エピック](https://github.com/shunmoridev/NeuralJVM/issues/11)
 
 ## まず動かす

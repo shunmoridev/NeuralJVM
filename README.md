@@ -23,6 +23,8 @@ neuraljvm HelloWorld
 
 This prints `Hello, World!`. Without installing the command, run `pixi run neuraljvm HelloWorld` after compilation. The launcher accepts a single class directory via `-cp` and calls a class's own `public static void main(String[])` with an empty argument array. The decoder signals when to print each string, and the host writes the line. This covers `System.out.println(String)` for string literals. Application arguments, JARs and general Java library calls are outside this example.
 
+To add a sample, put a `.java` file anywhere under [examples/](examples/) and run `pixi run compile`. No Python registration is needed. Launch a supported main class with `pixi run neuraljvm -cp build/classes HelloWorld` or call a static method with `pixi run fixed Methods.twice 10`. To compile selected files or build weights for one method, see `pixi run build --help` and the [sample guide (Japanese)](docs/tutorials/build.md).
+
 [How the four instructions work (Japanese)](docs/tutorials/hello-world.md) · [Command compatibility epic](https://github.com/shunmoridev/NeuralJVM/issues/11)
 
 ## Try it

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from .classfile import load_main
+from .classfile import class_file_path, load_main
 from .fixed import execute, make_decoder
 
 
@@ -22,15 +22,21 @@ def _println(text):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="neuraljvm", description=__doc__)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "build":
+        from .build import main as build
+
+        return build(argv[1:])
+    parser = argparse.ArgumentParser(prog="neuraljvm", description=__doc__,
+                                     epilog="Build Java sources with neuraljvm build --help")
     parser.add_argument("-cp", "-classpath", "--class-path", type=Path, default=Path("."),
                         metavar="DIR", help="one class directory (default: current directory)")
     parser.add_argument("class_name", metavar="CLASS", help="binary class name, e.g. HelloWorld")
     args = parser.parse_args(argv)
-    parts = args.class_name.split(".")
-    if args.class_name.endswith(".class") or not all(part.replace("$", "_").isidentifier() for part in parts):
-        parser.error("Expected a class name without a path or .class suffix")
-    path = args.class_path.joinpath(*parts).with_suffix(".class")
+    try:
+        path = class_file_path(args.class_path, args.class_name)
+    except ValueError as error:
+        parser.error(str(error))
     try:
         program = load_main(path, args.class_name)
         execute(make_decoder(), program, [], output=_println)

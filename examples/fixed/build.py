@@ -1,23 +1,16 @@
 from pathlib import Path
 
-from examples.methods.build import HERE as METHODS
-from examples.sum.build import OUTPUT, SOURCE
-from neuraljvm.fixed import make_decoder
-from neuraljvm.jdk import compile_java
+from neuraljvm.build import build
 
 
-HERE = Path(__file__).parent
-SOURCES = (SOURCE, METHODS / "Methods.java", HERE / "Numbers.java",
-           HERE / "Calls.java", HERE / "ArrayOps.java")
-CLASSES = OUTPUT.parent / "classes"
-MODEL = OUTPUT.parent / "decoder.npz"
+EXAMPLES = Path(__file__).resolve().parents[1]
+OUTPUT = EXAMPLES.parent / "build"
+CLASSES = OUTPUT / "classes"
+MODEL = OUTPUT / "decoder.npz"
 
 
 def main():
-    CLASSES.mkdir(parents=True, exist_ok=True)
-    compile_java(CLASSES, *SOURCES)
-    make_decoder().save(MODEL)
-    print("Saved build/decoder.npz and build/classes/*.class")
+    build([EXAMPLES], OUTPUT, decoder=True)
 
 
 if __name__ == "__main__":

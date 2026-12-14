@@ -52,6 +52,7 @@ def bake(code: list[Instruction]) -> Weights:
             emit(active, top, payload)
             emit(active, below, top)
         elif op == "iadd":
+            # JVMS SE 21 §6.5 (iadd, iinc) requires int wraparound. This specialized model assumes no overflow.
             emit(active, top + below, top)
         elif op == "iinc" and args[0] == 0:
             query[:, 0] += active
