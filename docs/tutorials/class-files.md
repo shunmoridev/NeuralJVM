@@ -31,7 +31,7 @@ pixi run -e jdk javap -c -classpath build/classes MyMath
 pixi run fixed MyMath.plusSeven 10 --trace
 ```
 
-`MyMath.plusSeven = 17  (4 steps)` が結果です。上の `javap` は人間が中を確認するためのもので、固定方式は [classfile.py](../../neuraljvm/classfile.py) で `build/classes/MyMath.class` のバイト列から対象メソッドを直接読み取ります。
+`MyMath.plusSeven = 17  (4 steps)` が結果です。上の `javap` は人間が中を確認するためのもので、固定方式は [classfile/reader.py](../../neuraljvm/classfile/reader.py) で `build/classes/MyMath.class` のバイト列から対象メソッドを直接読み取ります。
 
 読み取るときは、命令の位置に注意が必要です。今回の命令はバイト位置 0、1、3、4 に並びます。`bipush` と引数の7で2バイトを使うためです。実行用の表に並べると、命令の番号は 0、1、2、3 になります。分岐の移動先もこの番号に合わせます。
 

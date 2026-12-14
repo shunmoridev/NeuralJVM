@@ -8,11 +8,9 @@ from tempfile import TemporaryDirectory
 
 from .bytecode import Instruction
 from .classfile import ClassFile
-from .compiler import bake
 from .fixed import make_decoder
 from .jdk import compile_java
-from .runtime import run
-from .weights import Weights
+from .specialized import Weights, bake, run
 
 
 def java_sources(paths: Iterable[Path]) -> tuple[Path, ...]:

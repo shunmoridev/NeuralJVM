@@ -74,7 +74,7 @@ pixi run build
 pixi run demo --weights build/sum.npz 10
 ```
 
-For input 10, the new loop adds 10 + 8 + 6 + 4 + 2 and returns **30 in 46 steps**. On OpenJDK 19 and 21 this edit changes one scalar in the `up` matrix. The [runtime](neuraljvm/runtime.py) stays the same.
+For input 10, the new loop adds 10 + 8 + 6 + 4 + 2 and returns **30 in 46 steps**. On OpenJDK 19 and 21 this edit changes one scalar in the `up` matrix. The [runtime](neuraljvm/specialized/runtime.py) stays the same.
 
 The build runs the Java reference program for 40 inputs and writes `build/sum.npz` only after all results match. The default command always runs the [shipped weights](examples/sum/sum.npz). Restore the original Java source before running the regression tests.
 

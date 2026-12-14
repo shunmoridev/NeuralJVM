@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 from .bytecode import Instruction
-from .fixed import LOCALS, MAX_CODE, OPS, STACK, Program, keys
+from .fixed.layout import LOCALS, MAX_CODE, OPS, STACK, Program, keys
 
 
 MAIN_DESCRIPTOR = "([Ljava/lang/String;)V"
