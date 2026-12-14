@@ -14,8 +14,7 @@ from neuraljvm.bytecode import Instruction
 from neuraljvm.classfile import load_program
 from neuraljvm.fixed import Decoder, execute
 from neuraljvm.jdk import jdk_bin
-from neuraljvm.runtime import run
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights, run
 
 
 class BuildTests(unittest.TestCase):

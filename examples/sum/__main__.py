@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights
 
 from . import SAMPLE, run_sum
 

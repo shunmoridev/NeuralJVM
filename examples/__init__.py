@@ -1,7 +1,6 @@
 """Runnable examples shipped with NeuralJVM."""
 
-from neuraljvm.runtime import run
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights, run
 
 
 def run_sample(weights: Weights, n: int) -> tuple[int, int]:

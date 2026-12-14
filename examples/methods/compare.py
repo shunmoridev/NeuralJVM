@@ -5,10 +5,9 @@ from time import perf_counter
 
 import numpy as np
 
-from neuraljvm.compiler import bake
 from neuraljvm.fixed import Decoder, WIDTH, execute, make_decoder
 from neuraljvm.program import Method, link
-from neuraljvm.runtime import run
+from neuraljvm.specialized import bake, run
 
 from .build import INPUTS, OUTPUT, cases
 

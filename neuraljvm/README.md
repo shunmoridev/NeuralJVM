@@ -50,6 +50,6 @@ pixi run method build/methods/Methods.twice.npz 10
 | 専用方式で使える命令は？ | [specialized/verify.py](specialized/verify.py) の `SPECIALIZED` |
 | HelloWorldの起動はどこから？ | [__main__.py](__main__.py) の `main()` から [classfile/reader.py](classfile/reader.py) の `load_main()` へ |
 
-直下の `compiler.py`、`runtime.py`、`verify.py`、`weights.py` は既存のインポートを維持するための入口です。実装を読むときは [specialized/](specialized/) を開いてください。
+専用方式をPythonから使う場合は `from neuraljvm.specialized import Weights, bake, run` で読み込めます。
 
 [設計と制約](../docs/architecture.md) · [教材の目次](../docs/tutorials/) · [Javaサンプルの追加](../docs/tutorials/build.md)

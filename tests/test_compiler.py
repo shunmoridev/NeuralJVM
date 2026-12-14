@@ -1,8 +1,7 @@
 import unittest
 
 from neuraljvm.bytecode import Instruction, parse_method
-from neuraljvm.compiler import bake
-from neuraljvm.runtime import run
+from neuraljvm.specialized import bake, run
 
 
 class CompilerTests(unittest.TestCase):

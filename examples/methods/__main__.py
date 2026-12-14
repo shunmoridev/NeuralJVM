@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 
 from examples import run_sample
-from neuraljvm.weights import Weights
+from neuraljvm.specialized import Weights
 
 
 def main():
