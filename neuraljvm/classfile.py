@@ -8,7 +8,7 @@ from .program import MAIN_DESCRIPTOR, Method, link
 
 
 def _modified_utf8(raw):
-    # JVMS 4.4.7 encodes NUL as C0 80 and supplementary characters as surrogate pairs.
+    # JVMS SE 21 §4.4.7 encodes NUL as C0 80 and supplementary characters as surrogate pairs.
     if b"\x00" in raw or any(b >= 0xf0 for b in raw):
         raise ValueError("Invalid modified UTF-8 constant")
     units = raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", "surrogatepass")
@@ -54,6 +54,7 @@ def _pool(reader):
         else:
             raise ValueError(f"Unsupported constant pool tag {tag}")
         pool.append((tag, item))
+        # JVMS SE 21 §4.4.5 reserves the next index after a long or double.
         if tag in (5, 6):
             pool.append(None)
     if len(pool) != count:
@@ -87,7 +88,7 @@ def decode(data):
         if opcode in _PLAIN:
             op, args = _PLAIN[opcode], ()
         elif opcode in _BRANCH:
-            # JVMS 6.5 branch offsets are signed and relative to the opcode byte.
+            # JVMS SE 21 §6.5 (goto, if<cond>, if_icmp<cond>) measures signed offsets from the opcode.
             op, args = _BRANCH[opcode], (offset + reader.number(signed=True),)
         elif opcode in (0x10, 0x11):
             op = "bipush" if opcode == 0x10 else "sipush"
@@ -187,6 +188,7 @@ class ClassFile:
         if name not in self.methods:
             raise ValueError(f"Unknown static method: {name}")
         desc, data = self.methods[name]
+        # JVMS SE 21 §4.7.3 defines the Code attribute layout, including the exception table.
         reader = _Reader(data)
         stack, locals_ = reader.number(), reader.number()
         length = reader.number(4)

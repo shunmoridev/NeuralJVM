@@ -25,6 +25,7 @@ class Method:
     literals: dict[int, str] = field(default_factory=dict)
 
     def signature(self):
+        # JVMS SE 21 §§4.3.2–4.3.3 define descriptors. Outside main we accept only I and [I.
         if self.descriptor == MAIN_DESCRIPTOR and self.max_locals >= 1:
             return (ARGUMENTS,), "V"
         match = re.fullmatch(r"\(((?:\[?I)*)\)(\[?I)", self.descriptor)
@@ -77,6 +78,7 @@ def _normalize(row, method, positions, starts):
 
 def _check(method, tokens, start):
     params, result = method.signature()
+    # JVMS SE 21 §§2.6.1–2.6.2 place static arguments in locals starting at 0 with an empty stack.
     pending = [(start, (), params + (None,) * (LOCALS - len(params)))]
     seen = {}
     while pending:

@@ -48,6 +48,7 @@ def _select_method(classes: Path, target: str) -> tuple[str, list[Instruction]]:
         names = ", ".join(f"{owner}.{name}" for owner, _ in matches)
         raise ValueError(f"Ambiguous method {target}. Choose one of {names}")
     class_name, cls = matches[0]
+    # JVMS SE 21 §4.3.3 encodes the specialized model's single int argument and int result as (I)I.
     if cls.methods[name][0] != "(I)I":
         raise ValueError(f"Expected static int {name}(int) for --bake")
     return f"{class_name}.{name}", cls.method(name).code
