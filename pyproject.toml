@@ -12,8 +12,9 @@ dynamic = ["dependencies"]
 [project.scripts]
 neuraljvm = "neuraljvm.__main__:main"
 
-[tool.setuptools]
-packages = ["neuraljvm"]
+[tool.setuptools.packages.find]
+include = ["neuraljvm", "neuraljvm.*"]
+namespaces = false
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

@@ -104,15 +104,17 @@ Windowsの [run.cmd](run.cmd) と `run.cmd build` は、ルートの `.venv` を
 
 ## どこから読むか
 
+[ソースコードの読み方](neuraljvm/) では、10を2倍にする例でJavaから実行結果までを追えます。
+
 | やりたいこと | 開く場所 |
 | --- | --- |
 | Javaのサンプルを動かす・増やす | [examples/sum/](examples/sum/) |
 | Javaの命令を読み取る仕組みを調べる | [bytecode.py](neuraljvm/bytecode.py) |
-| クラスファイルから直接読み取る | [classfile.py](neuraljvm/classfile.py) |
-| 固定した重みで命令を実行する | [fixed.py](neuraljvm/fixed.py) |
-| 命令を重みに変換する方法を調べる | [compiler.py](neuraljvm/compiler.py) |
-| 1ステップの計算を追う | [runtime.py](neuraljvm/runtime.py) |
-| 重みの入出力を確認する | [weights.py](neuraljvm/weights.py) |
+| クラスファイルから直接読み取る | [classfile/reader.py](neuraljvm/classfile/reader.py) |
+| 固定した重みで命令を実行する | [fixed/runtime.py](neuraljvm/fixed/runtime.py) |
+| 命令を重みに変換する方法を調べる | [specialized/compiler.py](neuraljvm/specialized/compiler.py) |
+| 1ステップの計算を追う | [specialized/runtime.py](neuraljvm/specialized/runtime.py) |
+| 重みの入出力を確認する | [specialized/weights.py](neuraljvm/specialized/weights.py) |
 | 機能の追加方法を決める | [設計とフォルダーの使い分け](docs/architecture.md) |
 | 変更前後の測定結果を見る | [実験001](experiments/001-sum/) |
 
