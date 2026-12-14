@@ -2,6 +2,16 @@ import java.util.Arrays;
 
 public class Oracle {
     public static void main(String[] args) {
+        int[][] pairs = {
+            {3, 5}, {5, 3}, {8, 3}, {0, 0}, {-5, -3}, {-3, 5},
+            {Integer.MIN_VALUE, Integer.MAX_VALUE}, {Integer.MAX_VALUE, Integer.MIN_VALUE},
+            {Integer.MIN_VALUE, -1}, {Integer.MAX_VALUE, 1}
+        };
+        for (int[] pair : pairs) {
+            int a = pair[0], b = pair[1];
+            System.out.println("pair " + a + " " + b + " " + Arithmetic.add(a, b)
+                + " " + Arithmetic.subtract(a, b) + " " + Arithmetic.max(a, b));
+        }
         int[] bounds = {Integer.MIN_VALUE, Integer.MIN_VALUE + 1, -1073741825,
                         -1073741824, -1, 0, 1, 1073741823, 1073741824, Integer.MAX_VALUE};
         for (int n : bounds) {

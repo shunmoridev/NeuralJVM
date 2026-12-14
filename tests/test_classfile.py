@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from examples.arithmetic import read_code
 from examples.fixed.build import EXAMPLES
 from examples.sum.build import OUTPUT
 from neuraljvm.build import java_sources
@@ -26,6 +27,8 @@ class ClassReaderTests(unittest.TestCase):
 
 
 class JavaParityTests(unittest.TestCase):
+    arithmetic = ("add", "subtract", "max")
+
     @classmethod
     def setUpClass(cls):
         try:
@@ -43,18 +46,25 @@ class JavaParityTests(unittest.TestCase):
         cls.oracle = reference(cls.directory, "Oracle")
         cls.programs = {}
 
-    def evaluate(self, name, *args):
+    def program_for(self, name):
         if name not in self.programs:
             owner, method = name.split(".")
             path = self.directory / (owner + ".class")
             self.programs[name] = load_program(path, method)
-        return execute(self.model, self.programs[name], *args)[0]
+        return self.programs[name]
+
+    def evaluate(self, name, *args):
+        return execute(self.model, self.program_for(name), *args)[0]
 
     def test_java_results(self):
         for row in self.oracle:
             kind, data = row.split(" ", 1)
             with self.subTest(row=row):
-                if kind == "sort":
+                if kind == "pair":
+                    a, b, *answers = map(int, data.split())
+                    for name, expected in zip(self.arithmetic, answers, strict=True):
+                        self.assertEqual(self.evaluate(f"Arithmetic.{name}", a, b), expected, name)
+                elif kind == "sort":
                     values, expected = map(json.loads, data.split("|"))
                     self.assertEqual(self.evaluate("ArrayOps.sort", values), expected)
                 elif kind == "separate":
@@ -71,6 +81,27 @@ class JavaParityTests(unittest.TestCase):
                     self.assertEqual(results, answers)
                     if kind == "rec":
                         self.assertEqual(results[0], results[1])
+
+    def test_shipped_arithmetic_matches_classfile(self):
+        methods = ClassFile((self.directory / "Arithmetic.class").read_bytes())
+        for name in self.arithmetic:
+            with self.subTest(name=name):
+                self.assertEqual(read_code(name), methods.method(name).code)
+
+    def test_tutorial_results_and_steps(self):
+        for name, args, length, expected in [
+            ("Arithmetic.add", (3, 5), 4, (8, 4)),
+            ("Arithmetic.subtract", (8, 3), 4, (5, 4)),
+            ("Arithmetic.max", (3, 5), 7, (5, 5)),
+            ("Sum.sum", (10,), 12, (55, 86)),
+            ("Numbers.fib", (10,), 18, (55, 128)),
+            ("Calls.sumRecursive", (3,), 11, (6, 31)),
+            ("ArrayOps.sort", ([3, -2, 3, 1],), 41, ([-2, 1, 3, 3], 206)),
+        ]:
+            with self.subTest(name=name):
+                program = self.program_for(name)
+                self.assertEqual(len(program.tokens), length)
+                self.assertEqual(execute(self.model, program, *args), expected)
 
     def test_classfile_matches_javap(self):
         for owner, names in {

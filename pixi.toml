@@ -8,7 +8,8 @@ python = "3.12.*"
 numpy = ">=1.24"
 
 [tasks]
-demo = "python -m examples.sum"
+demo = "python -m examples.arithmetic"
+sum = "python -m examples.sum"
 method = "python -m examples.methods"
 fixed = "python -m examples.fixed"
 neuraljvm = "python -m neuraljvm"

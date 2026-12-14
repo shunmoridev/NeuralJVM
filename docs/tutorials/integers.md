@@ -1,6 +1,8 @@
-# 4　1を足すと負数になる境界
+# 発展　1を足すと負数になる境界
 
-[目次](README.md) · [前へ](attention.md) · [次へ　自分のメソッド](class-files.md)
+[目次](README.md) · [前へ　Attention](attention.md) · [次へ　自分のメソッド](class-files.md)
+
+固定重み方式を使います。初めての場合はリポジトリのルートで `pixi run compile` を実行しておきます。
 
 [Numbers.java](../../examples/fixed/Numbers.java) の `increment` は1を足すだけのメソッドです。Javaの `int` が表せる最大の数を渡してみます。
 
@@ -36,7 +38,7 @@ pixi run fixed Numbers.afterOverflow 2147483647 --trace
 
 ## 試してみる
 
-フィボナッチ数列は0、1から始まり、直前の2つを足して進みます。どこで初めて負数になるでしょうか。
+[フィボナッチ数列](fibonacci.md)は0、1から始まり、直前の2つを足して進みます。最初の0を0番目とすると、何番目の返り値が初めて負数になるでしょうか。
 
 ```sh
 pixi run fixed Numbers.fib 46

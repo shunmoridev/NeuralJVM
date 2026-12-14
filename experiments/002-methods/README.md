@@ -1,4 +1,6 @@
-# 002 · メソッドごとに専用の重みを作る
+# 専用重みの比較記録　メソッドごとに専用の重みを作る
+
+[入門実験002　引き算と値の順番](../../docs/tutorials/subtract.md) · [実験一覧](../)
 
 [Issue #2](https://github.com/shunmoridev/NeuralJVM/issues/2) · [Javaソース](../../examples/methods/Methods.java) · [合計](../../examples/sum/Sum.java)
 
